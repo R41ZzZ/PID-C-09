@@ -1,0 +1,24 @@
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.log
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated data and local service state
+data/generated/
+volumes/
+logs/
+
+# Editor and operating system files
+.DS_Store
+.idea/
+.vscode/
