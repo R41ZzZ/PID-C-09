@@ -1,0 +1,60 @@
+{
+  "id": null,
+  "uid": "pidc3b-t1-live-soil",
+  "title": "PID-C-3B — T1 Live Soil",
+  "tags": ["pid-c-3b", "t1"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Rata-rata kelembapan tanah per kedalaman",
+      "datasource": {
+        "type": "postgres",
+        "uid": "pidc3b-postgres"
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "pidc3b-postgres"
+          },
+          "format": "time_series",
+          "rawSql": "SELECT window_start AS \"time\", depth_cm || ' cm' AS metric, avg_moisture_pct AS value FROM live_zone_summary WHERE $__timeFilter(window_start) AND zone_id = 'BLOK-01' ORDER BY window_start",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

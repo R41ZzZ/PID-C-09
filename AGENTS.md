@@ -2,7 +2,11 @@
 
 ### Issue tracker
 
-Project issues and specs live in GitHub Issues. See `docs/agents/issue-tracker.md`.
+GitHub Issues is the source of truth; `.scratch/` is only a local index and notes, not duplicate tickets. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the repo's label mapping for the five triage roles. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

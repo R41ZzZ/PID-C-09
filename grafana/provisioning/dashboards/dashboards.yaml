@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: PID-C-3B
+    orgId: 1
+    folder: PID-C-3B
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
