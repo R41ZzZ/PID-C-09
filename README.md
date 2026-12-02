@@ -38,11 +38,11 @@ MySQL (data induk) → Airflow + Pandas (ETL dan pemeriksaan mutu data)
 | Anggota | Fokus | Tiket utama | Beban perkiraan |
 |---|---|---|---:|
 | A — Muhammad Raiz Belyaa (`R41ZzZ`) | Simulator, penerimaan data, dan data induk | [#8](https://github.com/R41ZzZ/PID-C-3B/issues/8), [#9](https://github.com/R41ZzZ/PID-C-3B/issues/9) | 11 poin |
-| B — Michella Alya Carol (`michelallyha`) | Pemrosesan aliran, peringatan, dan rekomendasi irigasi | [#10](https://github.com/R41ZzZ/PID-C-3B/issues/10), [#11](https://github.com/R41ZzZ/PID-C-3B/issues/11) | 11 poin |
+| B — Michella Alya Carol (`michellalyha`) | Pemrosesan aliran, peringatan, dan rekomendasi irigasi | [#10](https://github.com/R41ZzZ/PID-C-3B/issues/10), [#11](https://github.com/R41ZzZ/PID-C-3B/issues/11) | 11 poin |
 | C — Adinda Eka Suja Pertiwi (`sujadinda312`) | Mutu data, ETL, gudang data, dan histori | [#12](https://github.com/R41ZzZ/PID-C-3B/issues/12), [#13](https://github.com/R41ZzZ/PID-C-3B/issues/13) | 11 poin |
 | A, B, C | Penggabungan dan demonstrasi akhir | [#14](https://github.com/R41ZzZ/PID-C-3B/issues/14) | Bersama |
 
-Pembagian pada tabel adalah rencana kelompok. Periksa bagian **Assignees** (anggota yang ditugaskan) dan **Blocked by** (tiket penghalang) pada setiap tiket untuk melihat status terbaru. B perlu menerima undangan repo sebelum dapat ditugaskan. Poin menunjukkan perkiraan beban relatif, bukan jam kerja.
+Pembagian pada tabel adalah rencana kelompok dan tiket sudah ditugaskan kepada anggota yang tercantum. Periksa bagian **Assignees** (anggota yang ditugaskan) dan **Blocked by** (tiket penghalang) pada setiap tiket untuk melihat status terbaru. Poin menunjukkan perkiraan beban relatif, bukan jam kerja.
 
 ## Tahapan hasil
 
