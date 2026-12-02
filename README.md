@@ -203,9 +203,9 @@ MySQL (data master) → Airflow + Pandas (ETL dan data quality)
 
 | Anggota | Fokus | Tiket utama | Beban perkiraan |
 |---|---|---|---:|
-| A (`R41ZzZ`) | Simulator, ingestion, dan data master | [#8](https://github.com/R41ZzZ/PID-C-3B/issues/8), [#9](https://github.com/R41ZzZ/PID-C-3B/issues/9) | 11 poin |
-| B (`michelallyha`) | Streaming, alert, dan rekomendasi irigasi | [#10](https://github.com/R41ZzZ/PID-C-3B/issues/10), [#11](https://github.com/R41ZzZ/PID-C-3B/issues/11) | 11 poin |
-| C (`sujadinda312`) | Data quality, ETL, warehouse, dan histori | [#12](https://github.com/R41ZzZ/PID-C-3B/issues/12), [#13](https://github.com/R41ZzZ/PID-C-3B/issues/13) | 11 poin |
+| A — Muhammad Raiz Belyaa (`R41ZzZ`) | Simulator, ingestion, dan data master | [#8](https://github.com/R41ZzZ/PID-C-3B/issues/8), [#9](https://github.com/R41ZzZ/PID-C-3B/issues/9) | 11 poin |
+| B — Michella Alya Carol (`michelallyha`) | Streaming, alert, dan rekomendasi irigasi | [#10](https://github.com/R41ZzZ/PID-C-3B/issues/10), [#11](https://github.com/R41ZzZ/PID-C-3B/issues/11) | 11 poin |
+| C — Adinda Eka Suja Pertiwi (`sujadinda312`) | Data quality, ETL, warehouse, dan histori | [#12](https://github.com/R41ZzZ/PID-C-3B/issues/12), [#13](https://github.com/R41ZzZ/PID-C-3B/issues/13) | 11 poin |
 | A, B, C | Integrasi dan demo akhir | [#14](https://github.com/R41ZzZ/PID-C-3B/issues/14) | Bersama |
 
 Pembagian pada tabel adalah rencana kelompok; periksa **Assignees** dan **Blocked by** di tiap tiket untuk status terkini. B perlu menerima undangan repo sebelum bisa ditugaskan ke tiket. Poin menunjukkan perkiraan beban relatif, bukan jam kerja.
@@ -224,7 +224,7 @@ Milestone ini berbasis hasil, bukan jadwal mingguan. Ketentuan penilaian resmi t
 ```text
 .
 ├── README.md                 # halaman awal pengerjaan
-├── README .md                # instruksi tugas dari dosen
+├── README TUGAS .md          # instruksi tugas dari dosen
 ├── TOPIK-3.md                # studi kasus Topik 3
 ├── RUBRIK.md                 # kriteria penilaian
 ├── AGENTS.md                 # petunjuk untuk skill engineering
@@ -251,7 +251,7 @@ T1 menyediakan satu jalur data yang dapat dijalankan lokal. Tiket berikutnya aka
 ## Berkas pengumpulan
 
 - `docker-compose.yml` dan README dengan langkah menjalankan dari nol.
-- `laporan.md` berisi arsitektur, skema pesan, star schema, data quality, hasil signature, minimal tiga temuan berbasis data, dan pengungkapan penggunaan AI.
+- [Draft laporan](laporan.md) berisi kerangka arsitektur, skema pesan, star schema, data quality, hasil signature, minimal tiga temuan berbasis data, dan pengungkapan penggunaan AI. Isi hasilnya setelah pipeline dijalankan; jangan mengisi angka sebelum ada hasil pengukuran.
 - `slides.pdf`, video demo maksimal 5 menit atau tautan, serta refleksi tiap anggota.
 - Gunakan [template refleksi](refleksi/TEMPLATE.md). Salin menjadi satu berkas per anggota setelah nama/NIM ditetapkan.
 
