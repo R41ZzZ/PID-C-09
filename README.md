@@ -2,97 +2,102 @@
 
 Repositori pengerjaan proyek akhir Pengolahan dan Integrasi Data, Topik 3 Varian B. Sistem yang akan dibangun mensimulasikan sensor tanah, stasiun cuaca, dan katup irigasi untuk menghitung defisit air serta memberi rekomendasi irigasi.
 
-> **Status:** perencanaan, pembagian kerja, dan tiket sudah tersedia. Implementasi sistem belum dimulai; Docker Compose belum siap dijalankan.
+> **Status:** spesifikasi, pembagian kerja, dan tiket tersedia. Implementasi sistem masih dikerjakan dan belum diverifikasi menyeluruh.
 
 ## Mulai dari sini
 
 - [Spesifikasi proyek dan pembagian kerja](https://github.com/R41ZzZ/PID-C-3B/issues/7)
 - [Tiket implementasi](https://github.com/R41ZzZ/PID-C-3B/issues?q=is%3Aissue+is%3Aopen+label%3Aready-for-agent)
-- [Peta keputusan Wayfinder](https://github.com/R41ZzZ/PID-C-3B/issues/1)
-- [Dokumen tugas lengkap](README%20.md), [Topik 3](TOPIK-3.md), dan [Rubrik](RUBRIK.md)
+- [Panduan anggota: mulai dari nol](PANDUAN_ANGGOTA.md)
+- [Dokumen tugas lengkap](README%20TUGAS%20.md), [Topik 3](TOPIK-3.md), dan [rubrik penilaian](RUBRIK.md)
 
-Tiket kerja disimpan di **GitHub Issues**. Folder `.scratch/` hanya menyediakan pintasan ke issue, bukan salinan tiket. Mulai dari tiket dengan status siap dikerjakan dan pastikan blocker-nya selesai.
+Tiket kerja resmi disimpan di **GitHub Issues**. Folder `.scratch/` hanya berisi pintasan dan catatan, bukan salinan tiket. Sebelum mulai, buka tiket yang ditugaskan kepadamu dan pastikan semua tiket penghalangnya sudah selesai.
 
 ## Sistem yang akan dibangun
 
 ```text
-Simulator Python → MQTT → Kafka → Spark Structured Streaming → alert dan agregat
+Simulator Python → MQTT → Kafka → Spark Structured Streaming → peringatan dan ringkasan
                               ├→ MongoDB (data mentah)
-                              └→ Grafana (real-time)
+                              └→ Grafana (waktu nyata)
 
-MySQL (data master) → Airflow + Pandas (ETL dan data quality)
-                    → PostgreSQL (star schema) → Grafana (historis)
+MySQL (data induk) → Airflow + Pandas (ETL dan pemeriksaan mutu data)
+                   → PostgreSQL (skema bintang) → Grafana (data historis)
 ```
 
 ### Lingkup data yang disepakati
 
 - 6 blok, 12 perangkat sensor tanah, 2 stasiun cuaca, dan 6 katup.
 - Setiap blok memiliki 2 sensor tanah; masing-masing melaporkan kedalaman 10, 30, dan 60 cm.
-- Live sekitar 1 pesan/detik/perangkat; backfill 7 hari menggunakan 1 sampel/menit/perangkat.
-- Data kotor yang disimulasikan: nilai null, nilai mustahil, dan format/zona waktu yang tidak konsisten.
+- Alur waktu nyata sekitar 1 pesan/detik/perangkat; pengisian histori 7 hari menggunakan 1 sampel/menit/perangkat.
+- Data bermasalah yang disimulasikan: nilai kosong (`null`), nilai mustahil, dan format/zona waktu yang tidak konsisten.
 - Rekomendasi memakai Hargreaves dan neraca air harian; hujan menunda rekomendasi.
-- Grafana menampilkan ringkasan 5/30 menit dan histori per blok.
+- Grafana menampilkan ringkasan 5/30 menit dan data historis per blok.
 
 ## Pembagian kerja
 
 | Anggota | Fokus | Tiket utama | Beban perkiraan |
 |---|---|---|---:|
-| A | Simulator, ingestion, dan data master | [#8](https://github.com/R41ZzZ/PID-C-3B/issues/8), [#9](https://github.com/R41ZzZ/PID-C-3B/issues/9) | 11 poin |
-| B | Streaming, alert, dan rekomendasi irigasi | [#10](https://github.com/R41ZzZ/PID-C-3B/issues/10), [#11](https://github.com/R41ZzZ/PID-C-3B/issues/11) | 11 poin |
-| C | Data quality, ETL, warehouse, dan histori | [#12](https://github.com/R41ZzZ/PID-C-3B/issues/12), [#13](https://github.com/R41ZzZ/PID-C-3B/issues/13) | 11 poin |
-| A, B, C | Integrasi dan demo akhir | [#14](https://github.com/R41ZzZ/PID-C-3B/issues/14) | Bersama |
+| A — Muhammad Raiz Belyaa (`R41ZzZ`) | Simulator, penerimaan data, dan data induk | [#8](https://github.com/R41ZzZ/PID-C-3B/issues/8), [#9](https://github.com/R41ZzZ/PID-C-3B/issues/9) | 11 poin |
+| B — Michella Alya Carol (`michelallyha`) | Pemrosesan aliran, peringatan, dan rekomendasi irigasi | [#10](https://github.com/R41ZzZ/PID-C-3B/issues/10), [#11](https://github.com/R41ZzZ/PID-C-3B/issues/11) | 11 poin |
+| C — Adinda Eka Suja Pertiwi (`sujadinda312`) | Mutu data, ETL, gudang data, dan histori | [#12](https://github.com/R41ZzZ/PID-C-3B/issues/12), [#13](https://github.com/R41ZzZ/PID-C-3B/issues/13) | 11 poin |
+| A, B, C | Penggabungan dan demonstrasi akhir | [#14](https://github.com/R41ZzZ/PID-C-3B/issues/14) | Bersama |
 
-A/B/C adalah placeholder sampai kelompok menentukan nama dan akun GitHub anggotanya. Poin menunjukkan perkiraan beban relatif, bukan jam kerja.
+Pembagian pada tabel adalah rencana kelompok. Periksa bagian **Assignees** (anggota yang ditugaskan) dan **Blocked by** (tiket penghalang) pada setiap tiket untuk melihat status terbaru. B perlu menerima undangan repo sebelum dapat ditugaskan. Poin menunjukkan perkiraan beban relatif, bukan jam kerja.
 
-## Milestone hasil
+## Tahapan hasil
 
-1. **Kontrak dan lingkungan siap — A memimpin:** kontrak pesan dan seed MySQL tersedia; layanan Compose dapat dimulai.
-2. **Alur live terbukti — B memimpin:** 20 perangkat mengalir melalui MQTT/Kafka, Spark, alert, dan MongoDB.
-3. **Historis dan signature terbukti — C memimpin:** backfill 7 hari, laporan kualitas, kueri PostgreSQL, dan skenario rekomendasi berjalan.
-4. **Siap dikumpulkan — bersama:** dashboard, laporan, demo, dan instruksi menjalankan ulang sistem lengkap.
+1. **Kontrak dan lingkungan siap — A memimpin:** format pesan dan data awal MySQL tersedia; layanan Compose dapat dimulai.
+2. **Alur waktu nyata terbukti — B memimpin:** 20 perangkat mengalir melalui MQTT/Kafka, Spark, peringatan, dan MongoDB.
+3. **Data historis dan tantangan khas terbukti — C memimpin:** pengisian histori 7 hari, laporan mutu data, kueri PostgreSQL, dan skenario rekomendasi berjalan.
+4. **Siap dikumpulkan — bersama:** Grafana, laporan, demonstrasi, dan petunjuk menjalankan ulang sistem lengkap.
 
-Milestone ini berbasis hasil, bukan jadwal mingguan. Ketentuan penilaian resmi tetap ada di README tugas dan rubrik.
+Tahapan ini berbasis hasil, bukan jadwal mingguan. Ketentuan penilaian resmi tetap mengikuti dokumen tugas dan rubrik dosen.
 
 ## Struktur repositori
 
 ```text
 .
 ├── README.md                 # halaman awal pengerjaan
-├── README .md                # instruksi tugas dari dosen
+├── PANDUAN_ANGGOTA.md        # petunjuk kerja untuk anggota kelompok
+├── README TUGAS .md          # instruksi tugas dari dosen
 ├── TOPIK-3.md                # studi kasus Topik 3
 ├── RUBRIK.md                 # kriteria penilaian
 ├── AGENTS.md                 # petunjuk untuk skill engineering
 ├── CONTEXT.md                # istilah domain proyek
 ├── .env.example              # nama variabel lokal tanpa rahasia
 ├── .scratch/README.md        # pintasan ke GitHub Issues
+├── laporan/
+│   └── laporan.md            # kerangka laporan kelompok
 ├── config/                   # seed dan konfigurasi simulator
 ├── dags/                     # DAG Airflow
-├── docs/agents/              # konfigurasi issue tracker dan domain docs
+├── docs/agents/              # pengaturan tiket dan panduan istilah proyek
 ├── refleksi/                 # refleksi per anggota
 ├── sql/mysql/                # skema dan seed data master
-├── sql/postgres/             # skema warehouse
+├── sql/postgres/             # skema gudang data
 └── src/
     ├── simulator/            # A
     ├── bridge/                # A
-    ├── streaming/             # B
+    ├── streaming/             # pemrosesan aliran — B
     ├── quality/               # C
     ├── etl/                   # C
-    └── dashboard/             # B real-time, C historis
+    └── dashboard/             # tampilan waktu nyata — B; historis — C
 ```
 
-Folder komponen masih berupa kerangka. Kode dan `docker-compose.yml` akan ditambahkan lewat tiket implementasi. Jangan memasukkan password pribadi, virtual environment, volume database, atau data backfill hasil generate ke Git.
+Folder komponen masih berupa kerangka. Kode dan `docker-compose.yml` akan ditambahkan melalui tiket implementasi. Jangan masukkan kata sandi pribadi, lingkungan Python, volume basis data, atau data histori hasil pembuatan ke Git.
 
 ## Berkas pengumpulan
 
-- `docker-compose.yml` dan README dengan langkah menjalankan dari nol.
-- `laporan.md` berisi arsitektur, skema pesan, star schema, data quality, hasil signature, minimal tiga temuan berbasis data, dan pengungkapan penggunaan AI.
-- `slides.pdf`, video demo maksimal 5 menit atau tautan, serta refleksi tiap anggota.
+- `docker-compose.yml` dan README dengan langkah menjalankan dari awal.
+- [Kerangka laporan](laporan/laporan.md) berisi bagian-bagian yang perlu dilengkapi. Isi angka dan hasil analisis setelah sistem dijalankan.
+- `slides.pdf`, video demonstrasi maksimal 5 menit atau tautannya, serta refleksi tiap anggota.
 - Gunakan [template refleksi](refleksi/TEMPLATE.md). Salin menjadi satu berkas per anggota setelah nama/NIM ditetapkan.
+
+Laporan akhir wajib memuat arsitektur, format pesan, skema bintang, jumlah data bermasalah yang disisipkan dan terdeteksi, hasil tantangan khas, sedikitnya tiga temuan berbasis data, serta bagian penggunaan AI.
 
 ## Menjalankan sistem
 
-Belum tersedia perintah menjalankan sistem karena layanan dan Docker Compose belum diimplementasikan. Langkah `docker compose up` akan ditambahkan setelah tiket integrasi selesai.
+Sistem dan Docker Compose belum siap dijalankan pada branch ini. Petunjuk menjalankan akan ditambahkan setelah tiket implementasi dan integrasi selesai.
 
-## Konfigurasi lokal
+## Pengaturan lokal
 
-Salin `.env.example` menjadi `.env` setelah layanan mulai menggunakan variabel tersebut. `.env` tidak boleh dikomit; hanya `.env.example` yang dibagikan.
+Jika layanan nanti memerlukan pengaturan lokal, salin `.env.example` menjadi `.env`. Jangan masukkan `.env` ke Git; hanya `.env.example` yang boleh dibagikan.
