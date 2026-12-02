@@ -2,7 +2,7 @@
 
 Repositori pengerjaan proyek akhir Pengolahan dan Integrasi Data, Topik 3 Varian B. Sistem yang akan dibangun mensimulasikan sensor tanah, stasiun cuaca, dan katup irigasi untuk menghitung defisit air serta memberi rekomendasi irigasi.
 
-> **Status:** spesifikasi dan tiket tersedia. Implementasi awal T1 masih berupa perubahan lokal dan belum dipush atau diverifikasi end-to-end; T2–T7 belum dimulai.
+> **Status:** panduan anggota dan implementasi awal T1 tersedia di branch `setup/team-onboarding-t1-starter`. T1 belum diverifikasi end-to-end atau digabung ke `main`; T2–T7 belum dimulai.
 
 ## Mulai dari sini
 
@@ -101,7 +101,7 @@ Jangan pernah commit `.env`, password, data rahasia, folder virtual environment,
 
 ## Langkah pemula: jalankan demo T1
 
-Bagian ini adalah petunjuk untuk demo lokal T1. Kode T1 yang dirujuk masih berupa perubahan lokal dan belum tersedia di GitHub; langkah ini baru bisa diikuti anggota lain setelah kode dipush dan pengujian end-to-end berhasil.
+Bagian ini adalah petunjuk untuk demo lokal T1. Kode awalnya tersedia di branch `setup/team-onboarding-t1-starter`, tetapi belum digabung ke `main` dan belum berhasil diverifikasi end-to-end. Build Docker terakhir terhenti karena error snapshot pada Docker host, jadi jangan anggap demo sudah terbukti berjalan. Jalankan langkah ini setelah branch tersedia di komputermu dan lingkungan Docker siap.
 
 Demo pertama mengirim data dari satu sensor tanah melalui MQTT, Kafka, Spark Structured Streaming, dan MongoDB, lalu menampilkan ringkasan 5 menit di Grafana.
 
