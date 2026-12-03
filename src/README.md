@@ -46,3 +46,7 @@ PYTHONPATH=src .venv/bin/python -m bridge.mqtt \
 ```
 
 Jalankan bridge setelah broker Mosquitto, Kafka, dan MongoDB tersedia. Tes bridge memakai broker Mosquitto sementara dengan publisher Kafka dan koleksi MongoDB pengganti yang ringan. Tes integrasi Kafka memakai broker sementara dengan batas memori 512 MiB; jalankan hanya jika memori cukup. Integrasi dengan MongoDB sungguhan belum diuji.
+
+## Kontrak ringkasan tanah 5 menit
+
+`streaming.soil_summary.summarize_soil_events` mengelompokkan event sensor tanah menurut blok, kedalaman, dan window lima menit UTC. Rata-rata tiap sensor dihitung lebih dulu agar setiap probe berbobot sama; nilai kelembapan dan suhu dirata-ratakan terpisah, dan nilai null tidak masuk ke rata-rata. Ini baru kontrak transformasi Python yang dites ringan, belum job Spark Structured Streaming atau consumer Kafka.
