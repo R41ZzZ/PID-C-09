@@ -85,6 +85,38 @@ services:
       timeout: 5s
       retries: 12
 
+  mysql:
+    image: mysql:8.4
+    mem_limit: 384m
+    command:
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=64M
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-pid_c_3b}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-replace-with-local-password}
+      MYSQL_USER: ${MYSQL_USER:-pid_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-replace-with-local-password}
+    volumes:
+      - ./sql/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "127.0.0.1",
+          "--protocol=tcp",
+          "-u",
+          "root",
+          "-p${MYSQL_ROOT_PASSWORD:-replace-with-local-password}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
   bridge:
     build:
       context: .
@@ -132,21 +164,32 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    mem_limit: 64m
-    restart: "no"
+    mem_limit: 96m
+    restart: unless-stopped
     depends_on:
       bridge:
         condition: service_healthy
+      mysql:
+        condition: service_healthy
+    volumes:
+      - ./data/generated:/app/data/generated
     command:
       - python
       - -m
       - simulator
+      - --mode
+      - ${SIMULATOR_MODE:-live}
       - --seed
       - ${SIMULATOR_SEED:-42}
+      - --interval-seconds
+      - ${SIMULATOR_INTERVAL_SECONDS:-1.0}
       - --mqtt-host
       - mosquitto
       - --mqtt-port
       - "1883"
+      - --manifest
+      - /app/data/generated/live_manifest.json
+      - --quiet
 
   spark-summary:
     build:

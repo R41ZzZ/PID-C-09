@@ -94,11 +94,11 @@ Folder komponen masih berupa kerangka. Kode dan `docker-compose.yml` akan ditamb
 
 Laporan akhir wajib memuat arsitektur, format pesan, skema bintang, jumlah data bermasalah yang disisipkan dan terdeteksi, hasil tantangan khas, sedikitnya tiga temuan berbasis data, serta bagian penggunaan AI.
 
-## Menjalankan sistem (Alur T1 — Tiket #8)
+## Menjalankan sistem (Alur T1 & T2 — Tiket #8 & #9)
 
 ### 1. Uji unit lokal ringan (tanpa Docker)
 
-Untuk memeriksa kontrak simulator, routing bridge, agregasi 5 menit, runner Spark, API ringkasan, dan provisioning Grafana langsung di mesin lokal tanpa menyalakan Docker:
+Untuk memeriksa kontrak simulator (1 perangkat & 20 perangkat), seed MySQL, injeksi data kotor & manifest, mode backfill 7 hari, routing bridge, agregasi 5 menit, runner Spark, API ringkasan, dan provisioning Grafana tanpa menyalakan Docker:
 
 ```sh
 python -m venv .venv
@@ -106,6 +106,9 @@ python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_simulator_cli \
+  tests.test_simulator_fleet \
+  tests.test_simulator_faults_backfill \
+  tests.test_mysql_seed \
   tests.test_bridge_routing \
   tests.test_bridge_ready \
   tests.test_soil_summary \
@@ -113,7 +116,8 @@ PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_streaming_job \
   tests.test_realtime_api \
   tests.test_grafana_provisioning \
-  tests.test_compose_t1 -v
+  tests.test_compose_t1 \
+  tests.test_compose_t2 -v
 ```
 
 Di Windows PowerShell:
@@ -124,6 +128,9 @@ python -m venv .venv
 $env:PYTHONPATH = "src"
 .\.venv\Scripts\python.exe -m unittest `
   tests.test_simulator_cli `
+  tests.test_simulator_fleet `
+  tests.test_simulator_faults_backfill `
+  tests.test_mysql_seed `
   tests.test_bridge_routing `
   tests.test_bridge_ready `
   tests.test_soil_summary `
@@ -131,22 +138,36 @@ $env:PYTHONPATH = "src"
   tests.test_streaming_job `
   tests.test_realtime_api `
   tests.test_grafana_provisioning `
-  tests.test_compose_t1 -v
+  tests.test_compose_t1 `
+  tests.test_compose_t2 -v
 ```
 
-### 2. Menjalankan alur end-to-end T1 dengan Docker Compose
+### 2. Membuat histori backfill 7 hari & manifest data kotor (lokal)
 
-Salin `.env.example` menjadi `.env` (opsional; nilai bawaan lokal akan dipakai bila `.env` belum dibuat), lalu jalankan:
+Menghasilkan 7 hari data historis (1 sampel/menit × 20 perangkat = 201.600 event) beserta manifest hitungan kesalahan ke `data/generated/`:
+
+```sh
+PYTHONPATH=src .venv/bin/python -m simulator \
+  --mode backfill \
+  --days 7 \
+  --seed 42 \
+  --run-id backfill-7d \
+  --output data/generated/backfill_7d.jsonl \
+  --manifest data/generated/backfill_7d.manifest.json
+```
+
+### 3. Menjalankan alur live 20 perangkat dengan Docker Compose
+
+Salin `.env.example` menjadi `.env` (opsional; nilai bawaan lokal dipakai bila `.env` belum dibuat), lalu jalankan:
 
 ```sh
 docker compose up --build -d
 ```
 
-Layanan T1 diberi batas memori (`mem_limit`) agar dapat berjalan pada mesin dengan RAM terbatas. Setelah semua layanan sehat:
+Layanan yang berjalan meliputi `mysql` (otomatis terisi skema & seed 6 blok + 20 perangkat dari `sql/mysql/`), `mosquitto`, `kafka`, `mongodb`, `bridge`, `simulator` (`--mode live`, 20 perangkat @ ~1 pesan/detik/perangkat + manifest di `data/generated/live_manifest.json`), `spark-summary`, `realtime-api`, dan `grafana`:
 
 - **API ringkasan 5 menit (keluaran JSON terukur):** `http://127.0.0.1:8000/api/soil-summaries`
-- **Dashboard Grafana real-time:** `http://127.0.0.1:3000` (langsung membuka panel ringkasan kelembapan & suhu tanah 5 menit beserta waktu window UTC)
-- **Mengulang pengiriman event deterministik:** `docker compose run --rm simulator`
+- **Dashboard Grafana real-time:** `http://127.0.0.1:3000`
 - **Menghentikan seluruh layanan:** `docker compose down -v`
 
 ## Pengaturan lokal

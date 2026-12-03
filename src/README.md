@@ -31,6 +31,32 @@ PYTHONPATH=src .venv/bin/python -m simulator --seed 42 --mqtt-host 127.0.0.1 --m
 
 Broker contoh hanya untuk penggunaan lokal dan memakai autentikasi anonim; jangan paparkan port-nya ke jaringan publik. Tes integrasi MQTT memerlukan Docker dan menjalankan satu broker Mosquitto sementara.
 
+## Mode live 20 perangkat, backfill 7 hari, dan manifest data kotor (Alur T2)
+
+`simulator.fleet.FarmSimulation` memodelkan 20 perangkat pada 6 blok (12 `soil_sensor`, 2 `weather_station`, 6 `irrigation_valve`) dengan siklus siang-malam (`Asia/Jakarta`), jendela hujan, pembukaan katup, dan perubahan kelembapan tanah 10/30/60 cm. `simulator.faults.FaultInjector` menyisipkan tiga jenis masalah data (`null_measurement`, `impossible_value`, `inconsistent_timestamp`) tanpa menambahkan atribut penanda pada payload event, lalu menulis rekap hitungan per `run_id` ke berkas manifest JSON terpisah.
+
+Contoh menjalankan 2 putaran live (40 event) secara lokal:
+
+```sh
+PYTHONPATH=src .venv/bin/python -m simulator \
+  --mode live \
+  --seed 42 \
+  --iterations 2 \
+  --interval-seconds 1.0 \
+  --manifest data/generated/live_manifest.json
+```
+
+Contoh menghasilkan histori backfill 7 hari (1 sampel/menit/perangkat = 201.600 event):
+
+```sh
+PYTHONPATH=src .venv/bin/python -m simulator \
+  --mode backfill \
+  --days 7 \
+  --seed 42 \
+  --output data/generated/backfill_7d.jsonl \
+  --manifest data/generated/backfill_7d.manifest.json
+```
+
 ## Kontrak pengarah MQTT ke Kafka
 
 Modul `bridge.routing` menerjemahkan payload event menjadi topic `pidc3b.telemetry.v1`, key UTF-8 dari `device_id`, dan payload yang tidak diubah. Bridge berlangganan ke topic MQTT tersebut, menyimpan dokumen event tanpa normalisasi ke MongoDB, lalu meneruskan payload ke Kafka:
