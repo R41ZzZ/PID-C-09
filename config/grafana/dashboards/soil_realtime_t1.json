@@ -1,0 +1,205 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "pidc3b-realtime-infinity"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "displayMode": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "columns": [
+            {
+              "selector": "zone_id",
+              "text": "Blok Irigasi",
+              "type": "string"
+            },
+            {
+              "selector": "depth_cm",
+              "text": "Kedalaman (cm)",
+              "type": "number"
+            },
+            {
+              "selector": "window_start",
+              "text": "Waktu Mulai Window (UTC)",
+              "type": "timestamp"
+            },
+            {
+              "selector": "window_end",
+              "text": "Waktu Akhir Window (UTC)",
+              "type": "timestamp"
+            },
+            {
+              "selector": "avg_moisture_pct",
+              "text": "Rata-rata Kelembapan (%)",
+              "type": "number"
+            },
+            {
+              "selector": "avg_soil_temp_c",
+              "text": "Rata-rata Suhu Tanah (°C)",
+              "type": "number"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "pidc3b-realtime-infinity"
+          },
+          "filters": [],
+          "format": "table",
+          "global_query_id": "",
+          "parser": "backend",
+          "refId": "A",
+          "root_selector": "",
+          "source": "url",
+          "type": "json",
+          "url": "http://realtime-api:8000/api/soil-summaries",
+          "url_options": {
+            "data": "",
+            "method": "GET"
+          }
+        }
+      ],
+      "title": "Ringkasan 5 Menit Sensor Tanah per Blok & Kedalaman (Beserta Waktu Data)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "pidc3b-realtime-infinity"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "max": 60,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 15
+              },
+              {
+                "color": "orange",
+                "value": 45.001
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "id": 2,
+      "options": {
+        "displayMode": "gradient",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "namePlacement": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Rata-rata Kelembapan/",
+          "values": true
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "columns": [
+            {
+              "selector": "zone_id",
+              "text": "Blok",
+              "type": "string"
+            },
+            {
+              "selector": "depth_cm",
+              "text": "Kedalaman (cm)",
+              "type": "string"
+            },
+            {
+              "selector": "avg_moisture_pct",
+              "text": "Rata-rata Kelembapan (%)",
+              "type": "number"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "pidc3b-realtime-infinity"
+          },
+          "filters": [],
+          "format": "table",
+          "global_query_id": "",
+          "parser": "backend",
+          "refId": "A",
+          "root_selector": "",
+          "source": "url",
+          "type": "json",
+          "url": "http://realtime-api:8000/api/soil-summaries",
+          "url_options": {
+            "data": "",
+            "method": "GET"
+          }
+        }
+      ],
+      "title": "Status Kelembapan Tanah Terakhir vs Rentang Normal (15–45% VWC)",
+      "type": "bargauge"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": [
+    "pid-c-3b",
+    "topik-3b",
+    "realtime"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "2026-12-01T09:00:00.000Z",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "utc",
+  "title": "PID-C-3B — Ringkasan Kelembapan & Suhu Tanah (5 Menit)",
+  "uid": "pidc3b-soil-realtime-t1",
+  "version": 1
+}

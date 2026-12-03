@@ -94,9 +94,60 @@ Folder komponen masih berupa kerangka. Kode dan `docker-compose.yml` akan ditamb
 
 Laporan akhir wajib memuat arsitektur, format pesan, skema bintang, jumlah data bermasalah yang disisipkan dan terdeteksi, hasil tantangan khas, sedikitnya tiga temuan berbasis data, serta bagian penggunaan AI.
 
-## Menjalankan sistem
+## Menjalankan sistem (Alur T1 — Tiket #8)
 
-Sistem dan Docker Compose belum siap dijalankan pada branch ini. Petunjuk menjalankan akan ditambahkan setelah tiket implementasi dan integrasi selesai.
+### 1. Uji unit lokal ringan (tanpa Docker)
+
+Untuk memeriksa kontrak simulator, routing bridge, agregasi 5 menit, runner Spark, API ringkasan, dan provisioning Grafana langsung di mesin lokal tanpa menyalakan Docker:
+
+```sh
+python -m venv .venv
+# Linux/macOS:
+.venv/bin/python -m pip install -r requirements.txt
+PYTHONPATH=src .venv/bin/python -m unittest \
+  tests.test_simulator_cli \
+  tests.test_bridge_routing \
+  tests.test_bridge_ready \
+  tests.test_soil_summary \
+  tests.test_mongo_summary \
+  tests.test_streaming_job \
+  tests.test_realtime_api \
+  tests.test_grafana_provisioning \
+  tests.test_compose_t1 -v
+```
+
+Di Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m unittest `
+  tests.test_simulator_cli `
+  tests.test_bridge_routing `
+  tests.test_bridge_ready `
+  tests.test_soil_summary `
+  tests.test_mongo_summary `
+  tests.test_streaming_job `
+  tests.test_realtime_api `
+  tests.test_grafana_provisioning `
+  tests.test_compose_t1 -v
+```
+
+### 2. Menjalankan alur end-to-end T1 dengan Docker Compose
+
+Salin `.env.example` menjadi `.env` (opsional; nilai bawaan lokal akan dipakai bila `.env` belum dibuat), lalu jalankan:
+
+```sh
+docker compose up --build -d
+```
+
+Layanan T1 diberi batas memori (`mem_limit`) agar dapat berjalan pada mesin dengan RAM terbatas. Setelah semua layanan sehat:
+
+- **API ringkasan 5 menit (keluaran JSON terukur):** `http://127.0.0.1:8000/api/soil-summaries`
+- **Dashboard Grafana real-time:** `http://127.0.0.1:3000` (langsung membuka panel ringkasan kelembapan & suhu tanah 5 menit beserta waktu window UTC)
+- **Mengulang pengiriman event deterministik:** `docker compose run --rm simulator`
+- **Menghentikan seluruh layanan:** `docker compose down -v`
 
 ## Pengaturan lokal
 
