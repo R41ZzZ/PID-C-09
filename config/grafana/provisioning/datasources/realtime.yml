@@ -1,0 +1,13 @@
+apiVersion: 1
+
+datasources:
+  - name: PID-C-3B Realtime API
+    type: yesoreyeram-infinity-datasource
+    uid: pidc3b-realtime-infinity
+    access: proxy
+    url: http://realtime-api:8000
+    isDefault: true
+    editable: false
+    jsonData:
+      allowedHosts:
+        - http://realtime-api:8000

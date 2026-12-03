@@ -1,0 +1,241 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mosquitto_sub",
+          "-h",
+          "127.0.0.1",
+          "-p",
+          "1883",
+          "-t",
+          "$$SYS/broker/version",
+          "-C",
+          "1",
+          "-W",
+          "3",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:3.9.1
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:19092:19092"
+    environment:
+      CLUSTER_ID: "5L6g3nShT-eMCtK--X86sw"
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "INTERNAL://:9092,EXTERNAL://:19092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:19092"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_NUM_PARTITIONS: "1"
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/opt/kafka/bin/kafka-topics.sh",
+          "--bootstrap-server",
+          "kafka:9092",
+          "--list",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  mongodb:
+    image: mongo:7.0
+    mem_limit: 384m
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-local_admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-replace-with-local-password}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--host",
+          "mongodb",
+          "--quiet",
+          "--eval",
+          "db.adminCommand('ping').ok",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    mem_limit: 128m
+    restart: unless-stopped
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    command:
+      - python
+      - -m
+      - bridge.mqtt
+      - --mqtt-host
+      - mosquitto
+      - --mqtt-port
+      - "1883"
+      - --kafka-bootstrap-servers
+      - kafka:9092
+      - --mongo-uri
+      - mongodb://${MONGO_INITDB_ROOT_USERNAME:-local_admin}:${MONGO_INITDB_ROOT_PASSWORD:-replace-with-local-password}@mongodb:27017/?authSource=admin
+      - --mongo-database
+      - pidc3b
+      - --mongo-collection
+      - telemetry_raw
+      - --ready-file
+      - /tmp/bridge.ready
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "from pathlib import Path; raise SystemExit(0 if Path('/tmp/bridge.ready').exists() else 1)",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  simulator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    mem_limit: 64m
+    restart: "no"
+    depends_on:
+      bridge:
+        condition: service_healthy
+    command:
+      - python
+      - -m
+      - simulator
+      - --seed
+      - ${SIMULATOR_SEED:-42}
+      - --mqtt-host
+      - mosquitto
+      - --mqtt-port
+      - "1883"
+
+  spark-summary:
+    build:
+      context: .
+      dockerfile: Dockerfile.spark
+    mem_limit: 768m
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m"
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --driver-memory
+      - 512m
+      - --conf
+      - spark.jars.ivy=/tmp/.ivy2
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3
+      - /app/src/streaming/job.py
+      - --kafka-bootstrap-servers
+      - kafka:9092
+      - --kafka-topic
+      - pidc3b.telemetry.v1
+      - --mongo-uri
+      - mongodb://${MONGO_INITDB_ROOT_USERNAME:-local_admin}:${MONGO_INITDB_ROOT_PASSWORD:-replace-with-local-password}@mongodb:27017/?authSource=admin
+      - --mongo-database
+      - pidc3b
+      - --mongo-collection
+      - soil_summaries_5m
+      - --checkpoint-dir
+      - /tmp/pidc3b-checkpoints/soil-summaries-5m
+
+  realtime-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    mem_limit: 96m
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    command:
+      - python
+      - -m
+      - dashboard.realtime_api
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --mongo-uri
+      - mongodb://${MONGO_INITDB_ROOT_USERNAME:-local_admin}:${MONGO_INITDB_ROOT_PASSWORD:-replace-with-local-password}@mongodb:27017/?authSource=admin
+      - --mongo-database
+      - pidc3b
+      - --mongo-collection
+      - soil_summaries_5m
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).read()",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      realtime-api:
+        condition: service_healthy
+    environment:
+      GF_INSTALL_PLUGINS: "https://github.com/grafana/grafana-infinity-datasource/releases/download/v2.11.0/yesoreyeram-infinity-datasource-2.11.0.linux_amd64.zip;yesoreyeram-infinity-datasource"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/soil_realtime_t1.json
+      REALTIME_API_URL: http://realtime-api:8000
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
