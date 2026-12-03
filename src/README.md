@@ -33,4 +33,13 @@ Broker contoh hanya untuk penggunaan lokal dan memakai autentikasi anonim; janga
 
 ## Kontrak pengarah MQTT ke Kafka
 
-Modul `bridge.routing` menerjemahkan payload MQTT yang valid menjadi topic Kafka `pidc3b.telemetry.v1`, key UTF-8 dari `device_id`, dan payload yang tidak diubah. Tahap ini hanya menguji kontrak pengarah; koneksi ke broker Kafka belum dijalankan.
+Modul `bridge.routing` menerjemahkan payload event menjadi topic `pidc3b.telemetry.v1`, key UTF-8 dari `device_id`, dan payload yang tidak diubah. Bridge berlangganan ke topic MQTT tersebut dan mengirim setiap payload ke Kafka:
+
+```sh
+PYTHONPATH=src .venv/bin/python -m bridge.mqtt \
+  --mqtt-host 127.0.0.1 \
+  --mqtt-port 1883 \
+  --kafka-bootstrap-servers 127.0.0.1:9092
+```
+
+Jalankan bridge setelah broker MQTT dan Kafka tersedia. Tes bridge MQTT memakai broker Mosquitto sementara dan publisher pengganti yang ringan. Tes publisher Kafka memakai broker sementara dengan batas memori 512 MiB; jalankan tes itu hanya jika memori cukup.
