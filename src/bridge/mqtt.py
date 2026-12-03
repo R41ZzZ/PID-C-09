@@ -2,13 +2,16 @@ import argparse
 from collections.abc import Callable
 
 import paho.mqtt.client as mqtt
+from pymongo import MongoClient
 
 from bridge.kafka import KafkaRecordPublisher
+from bridge.mongo import MongoRawEventStore
 from bridge.routing import KAFKA_TOPIC
 
 
 def create_bridge_client(
     publish_payload: Callable[[bytes], None],
+    store_raw_payload: Callable[[bytes], None],
 ) -> mqtt.Client:
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 
@@ -23,6 +26,7 @@ def create_bridge_client(
             )
 
     def on_message(client, userdata, message) -> None:
+        store_raw_payload(message.payload)
         publish_payload(message.payload)
 
     client.on_connect = on_connect
@@ -32,10 +36,11 @@ def create_bridge_client(
 
 def run_bridge(
     publish_payload: Callable[[bytes], None],
+    store_raw_payload: Callable[[bytes], None],
     mqtt_host: str,
     mqtt_port: int = 1883,
 ) -> None:
-    client = create_bridge_client(publish_payload)
+    client = create_bridge_client(publish_payload, store_raw_payload)
     try:
         client.connect(mqtt_host, mqtt_port, keepalive=30)
         result = client.loop_forever()
@@ -47,7 +52,7 @@ def run_bridge(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Forward MQTT telemetry events to Kafka."
+        description="Store raw MQTT telemetry in MongoDB and forward it to Kafka."
     )
     parser.add_argument("--mqtt-host", default="127.0.0.1")
     parser.add_argument("--mqtt-port", type=int, default=1883)
@@ -55,16 +60,38 @@ def main() -> int:
         "--kafka-bootstrap-servers",
         default="127.0.0.1:9092",
     )
+    parser.add_argument(
+        "--mongo-uri",
+        default="mongodb://127.0.0.1:27017",
+    )
+    parser.add_argument("--mongo-database", default="pidc3b")
+    parser.add_argument("--mongo-collection", default="telemetry_raw")
     arguments = parser.parse_args()
 
     if not 1 <= arguments.mqtt_port <= 65535:
         parser.error("--mqtt-port must be between 1 and 65535")
 
-    publisher = KafkaRecordPublisher(arguments.kafka_bootstrap_servers)
+    mongo_client = MongoClient(
+        arguments.mongo_uri,
+        serverSelectionTimeoutMS=5000,
+    )
     try:
-        run_bridge(publisher.publish, arguments.mqtt_host, arguments.mqtt_port)
+        mongo_client.admin.command("ping")
+        raw_store = MongoRawEventStore(
+            mongo_client[arguments.mongo_database][arguments.mongo_collection]
+        )
+        publisher = KafkaRecordPublisher(arguments.kafka_bootstrap_servers)
+        try:
+            run_bridge(
+                publisher.publish,
+                raw_store.store,
+                arguments.mqtt_host,
+                arguments.mqtt_port,
+            )
+        finally:
+            publisher.close()
     finally:
-        publisher.close()
+        mongo_client.close()
     return 0
 
 

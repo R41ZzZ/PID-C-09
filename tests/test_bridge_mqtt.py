@@ -1,3 +1,4 @@
+import json
 import subprocess
 import unittest
 from pathlib import Path
@@ -6,12 +7,21 @@ from uuid import uuid4
 
 import paho.mqtt.client as mqtt
 
+from bridge.mongo import MongoRawEventStore
 from bridge.mqtt import create_bridge_client
 from bridge.routing import KAFKA_TOPIC
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 MOSQUITTO_IMAGE = "eclipse-mosquitto:2.0"
+
+
+class RecordingCollection:
+    def __init__(self) -> None:
+        self.documents: list[dict[str, object]] = []
+
+    def insert_one(self, document: dict[str, object]) -> None:
+        self.documents.append(document.copy())
 
 
 class MqttKafkaBridgeTests(unittest.TestCase):
@@ -48,7 +58,12 @@ class MqttKafkaBridgeTests(unittest.TestCase):
 
         self.received_payloads: list[bytes] = []
         self.message_received = Event()
-        self.bridge_client = create_bridge_client(self.receive_payload)
+        self.raw_collection = RecordingCollection()
+        self.raw_store = MongoRawEventStore(self.raw_collection)
+        self.bridge_client = create_bridge_client(
+            self.receive_payload,
+            self.raw_store.store,
+        )
         self.bridge_client.connect("127.0.0.1", self.broker_port, keepalive=10)
         self.bridge_client.loop_start()
         self.addCleanup(self.stop_bridge_client)
@@ -84,6 +99,7 @@ class MqttKafkaBridgeTests(unittest.TestCase):
 
         self.assertTrue(self.message_received.wait(timeout=5))
         self.assertEqual(self.received_payloads, [payload])
+        self.assertEqual(self.raw_collection.documents, [json.loads(payload)])
 
 
 if __name__ == "__main__":
