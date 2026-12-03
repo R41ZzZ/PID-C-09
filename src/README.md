@@ -10,3 +10,23 @@
 | `dashboard/` | B dan C | Panel real-time dan historis |
 
 Pembagian detail dan kriteria penerimaan ada di [tiket GitHub](https://github.com/R41ZzZ/PID-C-3B/issues?q=is%3Aissue+is%3Aopen+label%3Aready-for-agent).
+
+## Simulator satu event
+
+Untuk memeriksa kontrak event sensor tanpa menjalankan layanan lain:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+PYTHONPATH=src .venv/bin/python -m simulator --seed 42
+```
+
+Perintah ini mencetak satu event JSON yang dapat diulang dengan seed yang sama. Tanpa opsi MQTT di bawah, event hanya dicetak dan belum dikirim ke MQTT atau Kafka.
+
+Jika broker Mosquitto lokal berjalan, event yang sama dapat dikirim ke topic MQTT:
+
+```sh
+PYTHONPATH=src .venv/bin/python -m simulator --seed 42 --mqtt-host 127.0.0.1 --mqtt-port 1883
+```
+
+Broker contoh hanya untuk penggunaan lokal dan memakai autentikasi anonim; jangan paparkan port-nya ke jaringan publik. Tes integrasi MQTT memerlukan Docker dan menjalankan satu broker Mosquitto sementara.
