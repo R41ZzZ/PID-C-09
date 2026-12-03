@@ -30,3 +30,7 @@ PYTHONPATH=src .venv/bin/python -m simulator --seed 42 --mqtt-host 127.0.0.1 --m
 ```
 
 Broker contoh hanya untuk penggunaan lokal dan memakai autentikasi anonim; jangan paparkan port-nya ke jaringan publik. Tes integrasi MQTT memerlukan Docker dan menjalankan satu broker Mosquitto sementara.
+
+## Kontrak pengarah MQTT ke Kafka
+
+Modul `bridge.routing` menerjemahkan payload MQTT yang valid menjadi topic Kafka `pidc3b.telemetry.v1`, key UTF-8 dari `device_id`, dan payload yang tidak diubah. Tahap ini hanya menguji kontrak pengarah; koneksi ke broker Kafka belum dijalankan.
