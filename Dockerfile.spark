@@ -1,8 +1,28 @@
-FROM apache/spark:3.5.3-python3
+FROM python:3.14.7-slim-bookworm
 
 USER root
-RUN pip install --no-cache-dir pymongo==4.10.1
-USER 185
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        bash \
+        openjdk-17-jre-headless \
+        procps \
+    && rm -rf /var/lib/apt/lists/*
+RUN java_path="$(readlink -f "$(command -v java)")" \
+    && ln -s "$(dirname "$(dirname "$java_path")")" /opt/java-home \
+    && useradd --system --uid 185 --user-group --home-dir /home/spark --create-home --shell /usr/sbin/nologin spark
+
+ENV JAVA_HOME=/opt/java-home \
+    PATH=/opt/java-home/bin:$PATH \
+    HOME=/home/spark
+
+COPY requirements.txt requirements-spark.txt /tmp/
+RUN pip install --no-cache-dir -r /tmp/requirements-spark.txt \
+    && rm /tmp/requirements.txt /tmp/requirements-spark.txt \
+    && mkdir -p /var/lib/pidc3b/checkpoints \
+    && chown 185:0 /var/lib/pidc3b/checkpoints \
+    && chmod 0775 /var/lib/pidc3b/checkpoints
+
+USER spark
 
 WORKDIR /app
 
