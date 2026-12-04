@@ -64,6 +64,21 @@
               "selector": "avg_soil_temp_c",
               "text": "Rata-rata Suhu Tanah (°C)",
               "type": "number"
+            },
+            {
+              "selector": "probe_count",
+              "text": "Probe Valid",
+              "type": "number"
+            },
+            {
+              "selector": "expected_probe_count",
+              "text": "Probe Diharapkan",
+              "type": "number"
+            },
+            {
+              "selector": "completeness",
+              "text": "Kelengkapan",
+              "type": "string"
             }
           ],
           "datasource": {
@@ -95,7 +110,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "max": 60,
+          "max": 100,
           "min": 0,
           "thresholds": {
             "mode": "absolute",
@@ -181,6 +196,196 @@
       ],
       "title": "Status Kelembapan Tanah Terakhir vs Rentang Normal (15–45% VWC)",
       "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "pidc3b-realtime-infinity"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "displayMode": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "id": 3,
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "columns": [
+            {
+              "selector": "zone_id",
+              "text": "Blok Irigasi",
+              "type": "string"
+            },
+            {
+              "selector": "depth_cm",
+              "text": "Kedalaman (cm)",
+              "type": "number"
+            },
+            {
+              "selector": "window_start",
+              "text": "Waktu Mulai Window (UTC)",
+              "type": "timestamp"
+            },
+            {
+              "selector": "window_end",
+              "text": "Waktu Akhir Window (UTC)",
+              "type": "timestamp"
+            },
+            {
+              "selector": "avg_moisture_pct",
+              "text": "Rata-rata Kelembapan (%)",
+              "type": "number"
+            },
+            {
+              "selector": "probe_count",
+              "text": "Probe Valid",
+              "type": "number"
+            },
+            {
+              "selector": "completeness",
+              "text": "Kelengkapan",
+              "type": "string"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "pidc3b-realtime-infinity"
+          },
+          "filters": [],
+          "format": "table",
+          "global_query_id": "",
+          "parser": "backend",
+          "refId": "A",
+          "root_selector": "",
+          "source": "url",
+          "type": "json",
+          "url": "http://realtime-api:8000/api/soil-summaries?window_duration=30m",
+          "url_options": {
+            "data": "",
+            "method": "GET"
+          }
+        }
+      ],
+      "title": "Ringkasan 30 Menit Sensor Tanah per Blok & Kedalaman",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "pidc3b-realtime-infinity"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "displayMode": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "id": 4,
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "columns": [
+            {
+              "selector": "zone_id",
+              "text": "Blok Irigasi",
+              "type": "string"
+            },
+            {
+              "selector": "depth_cm",
+              "text": "Kedalaman (cm)",
+              "type": "number"
+            },
+            {
+              "selector": "window_duration",
+              "text": "Durasi Window",
+              "type": "string"
+            },
+            {
+              "selector": "window_start",
+              "text": "Waktu Mulai Window (UTC)",
+              "type": "timestamp"
+            },
+            {
+              "selector": "window_end",
+              "text": "Waktu Akhir Window (UTC)",
+              "type": "timestamp"
+            },
+            {
+              "selector": "avg_moisture_pct",
+              "text": "Rata-rata Kelembapan (%)",
+              "type": "number"
+            },
+            {
+              "selector": "alert_type",
+              "text": "Jenis Alert",
+              "type": "string"
+            },
+            {
+              "selector": "threshold_pct",
+              "text": "Ambang (%)",
+              "type": "number"
+            },
+            {
+              "selector": "completeness",
+              "text": "Kelengkapan",
+              "type": "string"
+            },
+            {
+              "selector": "probe_count",
+              "text": "Probe Valid",
+              "type": "number"
+            },
+            {
+              "selector": "expected_probe_count",
+              "text": "Probe Diharapkan",
+              "type": "number"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "pidc3b-realtime-infinity"
+          },
+          "filters": [],
+          "format": "table",
+          "global_query_id": "",
+          "parser": "backend",
+          "refId": "A",
+          "root_selector": "",
+          "source": "url",
+          "type": "json",
+          "url": "http://realtime-api:8000/api/soil-alerts",
+          "url_options": {
+            "data": "",
+            "method": "GET"
+          }
+        }
+      ],
+      "title": "Alert Kelembapan Tanah Aktif",
+      "type": "table"
     }
   ],
   "refresh": "5s",
@@ -199,7 +404,7 @@
   },
   "timepicker": {},
   "timezone": "utc",
-  "title": "PID-C-3B — Ringkasan Kelembapan & Suhu Tanah (5 Menit)",
+  "title": "PID-C-3B — Ringkasan Kelembapan & Suhu Tanah",
   "uid": "pidc3b-soil-realtime-t1",
-  "version": 1
+  "version": 2
 }

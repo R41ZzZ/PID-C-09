@@ -68,6 +68,10 @@ class MongoSummaryStoreTests(unittest.TestCase):
                             ),
                             "avg_moisture_pct": 32.0,
                             "avg_soil_temp_c": 25.0,
+                            "window_duration": "5m",
+                            "probe_count": 2,
+                            "expected_probe_count": 2,
+                            "completeness": "complete",
                         }
                     )
                 ]
@@ -91,6 +95,10 @@ class MongoSummaryStoreTests(unittest.TestCase):
                             ),
                             "avg_moisture_pct": 34.0,
                             "avg_soil_temp_c": 26.0,
+                            "window_duration": "5m",
+                            "probe_count": 2,
+                            "expected_probe_count": 2,
+                            "completeness": "complete",
                         }
                     )
                 ]
@@ -101,6 +109,10 @@ class MongoSummaryStoreTests(unittest.TestCase):
         self.assertEqual(
             next(iter(collection.documents.values()))["avg_moisture_pct"],
             34.0,
+        )
+        self.assertEqual(
+            next(iter(collection.documents.values()))["completeness"],
+            "complete",
         )
         self.assertEqual(
             collection.indexes,

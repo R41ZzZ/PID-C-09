@@ -44,7 +44,7 @@ class GrafanaProvisioningTests(unittest.TestCase):
 
         self.assertEqual(dashboard["uid"], "pidc3b-soil-realtime-t1")
         panels = dashboard["panels"]
-        self.assertGreaterEqual(len(panels), 2)
+        self.assertGreaterEqual(len(panels), 4)
 
         table_panel = next(
             panel for panel in panels if panel["type"] == "table"
@@ -65,7 +65,23 @@ class GrafanaProvisioningTests(unittest.TestCase):
                 "window_end",
                 "avg_moisture_pct",
                 "avg_soil_temp_c",
+                "probe_count",
+                "expected_probe_count",
+                "completeness",
             },
+        )
+        panel_urls = {
+            panel["targets"][0]["url"]
+            for panel in panels
+            if panel.get("targets")
+        }
+        self.assertIn(
+            "http://realtime-api:8000/api/soil-summaries?window_duration=30m",
+            panel_urls,
+        )
+        self.assertIn(
+            "http://realtime-api:8000/api/soil-alerts",
+            panel_urls,
         )
 
 

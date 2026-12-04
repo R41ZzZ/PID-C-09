@@ -94,16 +94,18 @@ Folder komponen masih berupa kerangka. Kode dan `docker-compose.yml` akan ditamb
 
 Laporan akhir wajib memuat arsitektur, format pesan, skema bintang, jumlah data bermasalah yang disisipkan dan terdeteksi, hasil tantangan khas, sedikitnya tiga temuan berbasis data, serta bagian penggunaan AI.
 
-## Menjalankan sistem (Alur T1 & T2 — Tiket #8 & #9)
+## Menjalankan sistem (Alur T1, T2, dan ringkasan live Issue #10)
 
 ### 1. Uji unit lokal ringan (tanpa Docker)
+
+PySpark lokal dipatok ke **4.3.0** di `requirements-spark.txt`, selaras dengan image Spark; `requirements.txt` tetap untuk layanan Python non-Spark agar tidak memasang Spark ke image API. Spark 4.3.0 memerlukan Python 3.11 atau lebih baru dan Java 17 atau lebih baru. Pada Windows, pastikan `JAVA_HOME` menunjuk ke JDK 17+ dan `bin`-nya ada di `PATH`; arahkan worker PySpark ke interpreter environment proyek.
 
 Untuk memeriksa kontrak simulator (1 perangkat & 20 perangkat), seed MySQL, injeksi data kotor & manifest, mode backfill 7 hari, routing bridge, agregasi 5 menit, runner Spark, API ringkasan, dan provisioning Grafana tanpa menyalakan Docker:
 
 ```sh
 python -m venv .venv
 # Linux/macOS:
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements-spark.txt
 PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_simulator_cli \
   tests.test_simulator_fleet \
@@ -112,6 +114,9 @@ PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_bridge_routing \
   tests.test_bridge_ready \
   tests.test_soil_summary \
+  tests.test_soil_validation \
+  tests.test_spark_summary_validation \
+  tests.test_soil_alert_state \
   tests.test_mongo_summary \
   tests.test_streaming_job \
   tests.test_realtime_api \
@@ -124,7 +129,10 @@ Di Windows PowerShell:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-spark.txt
+$env:JAVA_HOME = "C:\path\to\jdk-17"
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+$env:PYSPARK_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
 $env:PYTHONPATH = "src"
 .\.venv\Scripts\python.exe -m unittest `
   tests.test_simulator_cli `
@@ -134,6 +142,9 @@ $env:PYTHONPATH = "src"
   tests.test_bridge_routing `
   tests.test_bridge_ready `
   tests.test_soil_summary `
+  tests.test_soil_validation `
+  tests.test_spark_summary_validation `
+  tests.test_soil_alert_state `
   tests.test_mongo_summary `
   tests.test_streaming_job `
   tests.test_realtime_api `
@@ -164,11 +175,16 @@ Salin `.env.example` menjadi `.env` (opsional; nilai bawaan lokal dipakai bila `
 docker compose up --build -d
 ```
 
-Layanan yang berjalan meliputi `mysql` (otomatis terisi skema & seed 6 blok + 20 perangkat dari `sql/mysql/`), `mosquitto`, `kafka`, `mongodb`, `bridge`, `simulator` (`--mode live`, 20 perangkat @ ~1 pesan/detik/perangkat + manifest di `data/generated/live_manifest.json`), `spark-summary`, `realtime-api`, dan `grafana`:
+Layanan yang berjalan meliputi `mysql` (otomatis terisi skema & seed 6 blok + 20 perangkat dari `sql/mysql/`), `mosquitto`, `kafka`, `mongodb`, `bridge`, `simulator` (`--mode live`, 20 perangkat @ ~1 pesan/detik/perangkat + manifest di `data/generated/live_manifest.json`), `spark-summary`, `realtime-api`, dan `grafana`. Spark menjalankan query window 5 dan 30 menit secara independen, menggunakan watermark 10 menit, dan menyimpan summary per durasi. Named volume Docker `pidc3b-spark-checkpoints` dipasang di `/var/lib/pidc3b/checkpoints`; checkpoint query baru berada di `soil-summaries-5m-v2` dan `soil-summaries-30m-v1` agar state lama tidak digunakan ulang. Volume bertahan ketika container dibuat ulang dan tetap ada setelah `docker compose down`; `docker compose down -v` menghapus volume tersebut beserta checkpoint.
 
-- **API ringkasan 5 menit (keluaran JSON terukur):** `http://127.0.0.1:8000/api/soil-summaries`
+Checkpoint lama sebelumnya berada di `/tmp` dalam container dan tidak memiliki volume persisten. Query baru tidak membaca atau menyalinnya. Karena itu, pembuatan ulang container lama juga membuang filesystem layer yang memuat checkpoint tersebut. Jika checkpoint lama perlu disimpan untuk rollback/arsip, salin secara manual dari container lama **sebelum** Compose membuat ulang container.
+
+- **API ringkasan 5 menit (default):** `http://127.0.0.1:8000/api/soil-summaries`
+- **API ringkasan 30 menit:** `http://127.0.0.1:8000/api/soil-summaries?window_duration=30m`
+- **API alert aktif:** `http://127.0.0.1:8000/api/soil-alerts`
 - **Dashboard Grafana real-time:** `http://127.0.0.1:3000`
-- **Menghentikan seluruh layanan:** `docker compose down -v`
+- **Menghentikan seluruh layanan (pertahankan checkpoint):** `docker compose down`
+- **Menghapus seluruh layanan dan volume, termasuk checkpoint:** `docker compose down -v`
 
 ## Pengaturan lokal
 
