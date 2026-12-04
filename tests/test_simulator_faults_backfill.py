@@ -10,6 +10,12 @@ from pathlib import Path
 from simulator.faults import FaultConfig, FaultInjector
 from simulator.fleet import FarmSimulation
 from simulator.runner import build_backfill_timestamps, run_backfill_to_files
+from quality.soil_validation import (
+    SOIL_MOISTURE_MAX_PCT,
+    SOIL_MOISTURE_MIN_PCT,
+    SOIL_TEMP_MAX_C,
+    SOIL_TEMP_MIN_C,
+)
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
@@ -96,11 +102,19 @@ class SimulatorFaultsAndBackfillTests(unittest.TestCase):
                 if any(
                     (
                         isinstance(reading["moisture_pct"], (int, float))
-                        and not (0.0 <= float(reading["moisture_pct"]) <= 100.0)
+                        and not (
+                            SOIL_MOISTURE_MIN_PCT
+                            <= float(reading["moisture_pct"])
+                            <= SOIL_MOISTURE_MAX_PCT
+                        )
                     )
                     or (
                         isinstance(reading["soil_temp_c"], (int, float))
-                        and not (-10.0 <= float(reading["soil_temp_c"]) <= 60.0)
+                        and not (
+                            SOIL_TEMP_MIN_C
+                            <= float(reading["soil_temp_c"])
+                            <= SOIL_TEMP_MAX_C
+                        )
                     )
                     for reading in readings
                 ):

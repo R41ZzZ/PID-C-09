@@ -5,7 +5,6 @@ import unittest
 from uuid import uuid4
 
 from kafka import KafkaConsumer, TopicPartition
-from kafka.admin import KafkaAdminClient
 from kafka.errors import NoBrokersAvailable
 
 
@@ -67,18 +66,22 @@ class KafkaBridgeTests(unittest.TestCase):
             )
 
         for _ in range(20):
+            consumer = None
             try:
-                admin_client = KafkaAdminClient(
+                consumer = KafkaConsumer(
                     bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
                     api_version_auto_timeout_ms=2000,
                     request_timeout_ms=3000,
                 )
+                consumer.topics()
             except NoBrokersAvailable as error:
                 last_error = str(error)
                 time.sleep(1)
             else:
-                admin_client.close()
                 return
+            finally:
+                if consumer is not None:
+                    consumer.close()
 
         logs = subprocess.run(
             ["docker", "logs", self.container_id],
@@ -116,12 +119,19 @@ class KafkaBridgeTests(unittest.TestCase):
         consumer = KafkaConsumer(
             bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
             enable_auto_commit=False,
+            api_version_auto_timeout_ms=3000,
+            request_timeout_ms=5000,
         )
         try:
+            self.assertIn(KAFKA_TOPIC, consumer.topics())
             partition = TopicPartition(KAFKA_TOPIC, 0)
+            self.assertIn(0, consumer.partitions_for_topic(KAFKA_TOPIC) or set())
             consumer.assign([partition])
             consumer.seek_to_beginning(partition)
-            records = consumer.poll(timeout_ms=10000).get(partition, [])
+            deadline = time.monotonic() + 20
+            records = []
+            while not records and time.monotonic() < deadline:
+                records = consumer.poll(timeout_ms=1000).get(partition, [])
             self.assertEqual(len(records), 1)
             record = records[0]
         finally:
