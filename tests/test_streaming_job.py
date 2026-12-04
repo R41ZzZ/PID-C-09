@@ -2,7 +2,11 @@ import unittest
 from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 
-from streaming.job import start_soil_summary_query
+from streaming.job import (
+    DEFAULT_CHECKPOINT_DIR,
+    resolve_checkpoint_dirs,
+    start_soil_summary_query,
+)
 from streaming.mongo_summary import MongoSummaryStore
 
 
@@ -126,6 +130,10 @@ class StreamingJobTests(unittest.TestCase):
                                 "window_end": window_end,
                                 "avg_moisture_pct": 32.1,
                                 "avg_soil_temp_c": 24.0,
+                                "window_duration": "5m",
+                                "probe_count": 2,
+                                "expected_probe_count": 2,
+                                "completeness": "complete",
                             }
                         )
                     ]
@@ -136,20 +144,91 @@ class StreamingJobTests(unittest.TestCase):
         query = start_soil_summary_query(
             stream,
             store.store_batch,
-            checkpoint_dir="/tmp/pidc3b-checkpoints/soil-5m",
+            checkpoint_dir=(
+                "/var/lib/pidc3b/checkpoints/soil-summaries-5m-v2"
+            ),
             once=True,
         )
 
         self.assertEqual(query.output_mode, "update")
         self.assertEqual(
             query.options,
-            {"checkpointLocation": "/tmp/pidc3b-checkpoints/soil-5m"},
+            {
+                "checkpointLocation": (
+                    "/var/lib/pidc3b/checkpoints/soil-summaries-5m-v2"
+                )
+            },
         )
         self.assertEqual(query.trigger_kwargs, {"availableNow": True})
         self.assertEqual(
             collection.documents[("BLK-01", 10, window_start)]["avg_moisture_pct"],
             32.1,
         )
+
+    def test_resolves_distinct_versioned_persistent_checkpoints(
+        self,
+    ) -> None:
+        checkpoint_5m, checkpoint_30m = resolve_checkpoint_dirs(
+            DEFAULT_CHECKPOINT_DIR
+        )
+
+        self.assertEqual(
+            checkpoint_5m,
+            "/var/lib/pidc3b/checkpoints/soil-summaries-5m-v2",
+        )
+        self.assertEqual(
+            checkpoint_30m,
+            "/var/lib/pidc3b/checkpoints/soil-summaries-30m-v1",
+        )
+        self.assertNotEqual(checkpoint_5m, checkpoint_30m)
+
+    def test_default_checkpoints_are_separate_and_persistent(self) -> None:
+        checkpoint_5m, checkpoint_30m = resolve_checkpoint_dirs(
+            DEFAULT_CHECKPOINT_DIR
+        )
+
+        self.assertEqual(
+            checkpoint_5m,
+            "/var/lib/pidc3b/checkpoints/soil-summaries-5m-v2",
+        )
+        self.assertEqual(
+            checkpoint_30m,
+            "/var/lib/pidc3b/checkpoints/soil-summaries-30m-v1",
+        )
+        self.assertNotIn("/tmp/", checkpoint_5m)
+        self.assertNotIn("/tmp/", checkpoint_30m)
+        self.assertNotEqual(checkpoint_5m, checkpoint_30m)
+
+    def test_checkpoint_overrides_are_used_independently(self) -> None:
+        checkpoint_dirs = resolve_checkpoint_dirs(
+            DEFAULT_CHECKPOINT_DIR,
+            checkpoint_dir_5m="/custom/checkpoints/soil-5m-v3",
+            checkpoint_dir_30m="/custom/checkpoints/soil-30m-v2",
+        )
+
+        self.assertEqual(
+            checkpoint_dirs,
+            (
+                "/custom/checkpoints/soil-5m-v3",
+                "/custom/checkpoints/soil-30m-v2",
+            ),
+        )
+
+    def test_rejects_identical_checkpoint_overrides(self) -> None:
+        with self.assertRaisesRegex(ValueError, "must be different"):
+            resolve_checkpoint_dirs(
+                DEFAULT_CHECKPOINT_DIR,
+                checkpoint_dir_5m="/persist/checkpoints/shared",
+                checkpoint_dir_30m="/persist/checkpoints/shared/",
+            )
+
+    def test_rejects_equivalent_normalized_checkpoint_paths(self) -> None:
+        with self.assertRaisesRegex(ValueError, "must be different"):
+            resolve_checkpoint_dirs(
+                DEFAULT_CHECKPOINT_DIR,
+                checkpoint_dir_5m="/persist/checkpoints/shared",
+                checkpoint_dir_30m="/persist/checkpoints/unused/../shared",
+            )
 
 
 if __name__ == "__main__":

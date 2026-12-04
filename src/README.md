@@ -73,14 +73,14 @@ PYTHONPATH=src .venv/bin/python -m bridge.mqtt \
 
 Jalankan bridge setelah broker Mosquitto, Kafka, dan MongoDB tersedia. Tes bridge memakai broker Mosquitto sementara dengan publisher Kafka dan koleksi MongoDB pengganti yang ringan. Tes integrasi Kafka memakai broker sementara dengan batas memori 512 MiB; jalankan hanya jika memori cukup. Integrasi dengan MongoDB sungguhan belum diuji.
 
-## Kontrak ringkasan tanah 5 menit
+## Ringkasan tanah dan alert dengan Spark
 
 `streaming.soil_summary.summarize_soil_events` mengelompokkan event sensor tanah menurut blok, kedalaman, dan window lima menit UTC. Rata-rata tiap sensor dihitung lebih dulu agar setiap probe berbobot sama; nilai kelembapan dan suhu dirata-ratakan terpisah, dan nilai null tidak masuk ke rata-rata. Ini baru kontrak transformasi Python yang dites ringan, belum job Spark Structured Streaming atau consumer Kafka.
 
-Adapter `streaming.spark_summary.read_soil_summary_stream` membaca topic Kafka yang sama dan membentuk ringkasan Spark dengan watermark 10 menit untuk alur satu sensor di tiket #8. Event dengan timestamp yang tidak terbaca atau terlambat lebih dari watermark tidak masuk ringkasan; event mentah tetap disimpan bridge di MongoDB. `streaming.mongo_summary.MongoSummaryStore` menulis micro-batch baris demi baris dengan upsert berdasarkan blok, kedalaman, dan waktu mulai window, sehingga pengulangan batch memperbarui dokumen yang sama tanpa mengumpulkan seluruh batch ke memori driver.
+Adapter `streaming.spark_summary.read_soil_summary_stream` membaca topic Kafka yang sama dan membentuk summary window 5 dan 30 menit melalui query independen dengan watermark 10 menit. Validasi fisik kelembapan 0–100% dan suhu −10–60 °C memakai ekspresi Spark native; field divalidasi terpisah. Perhitungan merata-ratakan sampel setiap probe lalu memberi bobot sama pada probe valid. Summary menyimpan jumlah probe dan completeness, sementara alert kelembapan menggunakan batas ketat di bawah 15% dan di atas 45%.
 
-## Runner Spark dan API Grafana (Alur T1)
+`streaming.mongo_summary.MongoSummaryStore` menyimpan summary ke `soil_summaries_5m` dan `soil_summaries_30m` dengan upsert berdasarkan blok, kedalaman, dan waktu mulai window. Alert aktif dan status evaluasi terbaru disimpan terpisah; state membedakan durasi window serta mencegah data window lama menimpa evaluasi baru. Data mentah tetap disimpan bridge di MongoDB, termasuk event yang tidak masuk agregasi.
 
-Modul `streaming.job` menghubungkan `read_soil_summary_stream` ke koleksi MongoDB `soil_summaries_5m` dengan `outputMode("update")` dan lokasi checkpoint yang dapat diatur (`--once` tersedia untuk pemrosesan satu kali berbasis `availableNow`).
+Modul `streaming.job` memakai `outputMode("update")`, checkpoint persisten terpisah untuk query 5m dan 30m, dan `availableNow` pada mode `--once`. Apache Spark, PySpark, dan connector Kafka dipatok ke versi 4.3.0; connector memakai Scala 2.13. PySpark mendukung Python 3.11+ dan Spark memerlukan Java 17+.
 
-Modul `dashboard.realtime_api` menyajikan koleksi `soil_summaries_5m` melalui HTTP JSON (`GET /api/soil-summaries` dan `GET /health`) dengan timestamp UTC ISO-8601 terurut, yang dibaca otomatis oleh datasource dan dashboard provisioning Grafana di `config/grafana/`.
+Modul `dashboard.realtime_api` mempertahankan `GET /api/soil-summaries` dengan default 5m, mendukung `window_duration=30m`, dan menyajikan alert aktif melalui `GET /api/soil-alerts`. Dashboard provisioning Grafana di `config/grafana/` menampilkan summary, alert, serta kelengkapan data.
