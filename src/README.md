@@ -86,3 +86,24 @@ Adapter `streaming.spark_summary.read_soil_summary_stream` membaca topic Kafka y
 Modul `streaming.job` memakai `outputMode("update")`, checkpoint persisten terpisah untuk query 5m dan 30m, dan `availableNow` pada mode `--once`. Apache Spark, PySpark, dan connector Kafka dipatok ke versi 4.3.0; connector memakai Scala 2.13. PySpark mendukung Python 3.11+ dan Spark memerlukan Java 17+.
 
 Modul `dashboard.realtime_api` mempertahankan `GET /api/soil-summaries` dengan default 5m, mendukung `window_duration=30m`, dan menyajikan alert aktif melalui `GET /api/soil-alerts`. Dashboard provisioning Grafana di `config/grafana/` menampilkan summary, alert, serta kelengkapan data.
+
+## Pemeriksaan mutu data per run (T5)
+
+`quality.data_quality` membaca dokumen raw tanpa mengubahnya, menormalkan timestamp yang dapat diparse menjadi UTC, dan mengarantina event dengan timestamp rusak. Nilai pengukuran null atau di luar rentang fisik dicatat per field dan dikeluarkan dari salinan bersih yang dipakai untuk agregasi; field valid pada event yang sama dipertahankan. Temuan, salinan bersih, karantina, dan laporan per `run_id` disimpan terpisah di MongoDB.
+
+Kontrak raw telemetry yang sudah ada tidak menyimpan `run_id`. Karena itu, `--raw-query` wajib memilih dokumen dari run yang sama dengan manifest. Gunakan `{}` hanya bila collection berisi satu run; untuk collection campuran, filter berdasarkan rentang dokumen/timestamp yang sesuai. Laporan mencantumkan jumlah dokumen raw terpilih dan selisihnya dari `total_events` manifest.
+
+```sh
+export MONGO_URI='mongodb://<user>:<password>@127.0.0.1:27017/?authSource=admin'
+PYTHONPATH=src .venv/bin/python -m simulator \
+  --mode backfill --days 7 --run-id backfill-7d \
+  --mqtt-host 127.0.0.1 \
+  --output data/generated/backfill_7d.jsonl \
+  --manifest data/generated/backfill_7d.manifest.json
+PYTHONPATH=src .venv/bin/python -m quality.data_quality \
+  --manifest data/generated/backfill_7d.manifest.json \
+  --raw-query '{}' \
+  --report-output data/generated/backfill_7d.quality-report.json
+```
+
+Kredensial MongoDB lokal tersedia sebagai placeholder di `.env.example`; ekspor `MONGO_URI` sesuai kredensial lokal sebelum menjalankan perintah. Ringkasan juga dicetak ke stdout. Data turunan ditulis ke `quality_findings`, `telemetry_clean`, `telemetry_quarantine`, dan `quality_reports`.
