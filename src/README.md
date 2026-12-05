@@ -35,8 +35,6 @@ Broker contoh hanya untuk penggunaan lokal dan memakai autentikasi anonim; janga
 
 `simulator.fleet.FarmSimulation` memodelkan 20 perangkat pada 6 blok (12 `soil_sensor`, 2 `weather_station`, 6 `irrigation_valve`) dengan siklus siang-malam (`Asia/Jakarta`), jendela hujan, pembukaan katup, dan perubahan kelembapan tanah 10/30/60 cm. `simulator.faults.FaultInjector` menyisipkan tiga jenis masalah data (`null_measurement`, `impossible_value`, `inconsistent_timestamp`) tanpa menambahkan atribut penanda pada payload event, lalu menulis rekap hitungan per `run_id` ke berkas manifest JSON terpisah.
 
-Job Spark menyimpan neraca air di MongoDB `water_balances_daily` dan volume yang disarankan di `irrigation_recommendations`. Jendela kalender mengikuti WIB dan ditutup setelah watermark 10 menit melewati akhir hari. Jika defisit melampaui ambang saat hari tersebut tercatat hujan, neraca menyimpan status `deferred_rain`. Parameter blok mengikuti seed awal MySQL. Untuk topik backfill dengan sampel katup per menit, jalankan job dengan `--irrigation-sample-seconds 60`; data live bawaan memakai interval event satu detik.
-
 Contoh menjalankan 2 putaran live (40 event) secara lokal:
 
 ```sh
