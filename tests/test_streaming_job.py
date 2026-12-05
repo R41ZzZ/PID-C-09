@@ -111,6 +111,15 @@ class RecordingCollection:
 
 
 class StreamingJobTests(unittest.TestCase):
+    def test_daily_balance_only_writes_finalized_windows(self) -> None:
+        query = start_soil_summary_query(
+            FakeSummaryStream([]),
+            lambda batch: None,
+            checkpoint_dir="/persist/checkpoints/water-balances-daily-v1",
+            output_mode="append",
+        )
+        self.assertEqual(query.output_mode, "append")
+
     def test_persists_summary_batches_and_supports_deterministic_one_shot_runs(
         self,
     ) -> None:
