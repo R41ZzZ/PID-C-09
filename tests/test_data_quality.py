@@ -140,8 +140,14 @@ class DataQualityTests(unittest.TestCase):
         self.assertEqual(finding["run_id"], "backfill-test")
         self.assertIn(finding["raw_document_id"], {"soil-1", "weather-1"})
         self.assertIn(finding["device_id"], {"SOIL-BLK-01-A", "WEATHER-01"})
-        self.assertIn(finding["block_id"], {"BLK-01", None})
+        self.assertIn(finding["block_id"], {"BLK-01", "BLK-02", "BLK-03"})
         self.assertEqual(finding["action"], "exclude_from_aggregation")
+        weather_blocks = {
+            item["block_id"]
+            for item in result.findings
+            if item["device_id"] == "WEATHER-01"
+        }
+        self.assertEqual(weather_blocks, {"BLK-01", "BLK-02", "BLK-03"})
 
     def test_manifest_validation_is_explicit(self) -> None:
         with self.assertRaisesRegex(ValueError, "run_id"):
