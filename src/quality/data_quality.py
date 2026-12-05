@@ -39,6 +39,10 @@ _CANONICAL_UTC_TIMESTAMP = re.compile(
 )
 _EPOCH_TIMESTAMP = re.compile(r"^\d{10}(?:\.\d+)?$")
 _LOCAL_WIB_TIMESTAMP = "%d/%m/%Y %H:%M:%S WIB"
+WEATHER_STATION_BLOCKS = {
+    "WEATHER-01": ("BLK-01", "BLK-02", "BLK-03"),
+    "WEATHER-02": ("BLK-04", "BLK-05", "BLK-06"),
+}
 
 
 class QualityCollection(Protocol):
@@ -99,11 +103,11 @@ def process_quality_run(
             raise ValueError(f"Raw document {raw_document_id!s} has no device_id")
 
         raw_id_text = str(raw_document_id)
-        block_id = _block_id(event, device_id)
+        block_ids = _block_ids(event, device_id)
         normalized_event = deepcopy(event)
         timestamp, timestamp_is_canonical = _parse_timestamp(event.get("timestamp"))
         if timestamp is None:
-            findings.append(
+            findings.extend(
                 _finding(
                     run_id,
                     raw_id_text,
@@ -114,6 +118,7 @@ def process_quality_run(
                     event.get("timestamp"),
                     "quarantine_event",
                 )
+                for block_id in block_ids
             )
             detected_documents["inconsistent_timestamp"].add(raw_id_text)
             quarantined_events.append(
@@ -126,7 +131,7 @@ def process_quality_run(
         else:
             normalized_event["timestamp"] = timestamp
             if not timestamp_is_canonical:
-                findings.append(
+                findings.extend(
                     _finding(
                         run_id,
                         raw_id_text,
@@ -137,12 +142,13 @@ def process_quality_run(
                         event.get("timestamp"),
                         "normalize_to_utc",
                     )
+                    for block_id in block_ids
                 )
                 detected_documents["inconsistent_timestamp"].add(raw_id_text)
 
         for field_path, value, set_value in _measurement_fields(normalized_event):
             if value is None:
-                findings.append(
+                findings.extend(
                     _finding(
                         run_id,
                         raw_id_text,
@@ -153,13 +159,14 @@ def process_quality_run(
                         None,
                         "exclude_from_aggregation",
                     )
+                    for block_id in block_ids
                 )
                 detected_documents["null_measurement"].add(raw_id_text)
                 continue
 
             bounds = _measurement_bounds(normalized_event, field_path)
             if bounds is not None and not _is_valid_measurement(value, bounds):
-                findings.append(
+                findings.extend(
                     _finding(
                         run_id,
                         raw_id_text,
@@ -170,6 +177,7 @@ def process_quality_run(
                         value,
                         "exclude_from_aggregation",
                     )
+                    for block_id in block_ids
                 )
                 detected_documents["impossible_value"].add(raw_id_text)
                 set_value(None)
@@ -259,15 +267,22 @@ def _manifest_total_events(manifest: Mapping[str, object]) -> int:
     return total
 
 
-def _block_id(event: Mapping[str, object], device_id: str) -> str | None:
+def _block_ids(
+    event: Mapping[str, object],
+    device_id: str,
+) -> tuple[str | None, ...]:
     block_id = event.get("block_id")
     if isinstance(block_id, str) and block_id:
-        return block_id
+        return (block_id,)
     zone_id = event.get("zone_id")
     if isinstance(zone_id, str) and zone_id and zone_id != "FARM":
-        return zone_id
+        return (zone_id,)
+    if event.get("device_type") == "weather_station":
+        blocks = WEATHER_STATION_BLOCKS.get(device_id)
+        if blocks is not None:
+            return blocks
     match = re.match(r"^(?:SOIL|VALVE)-(BLK-\d{2})(?:-|$)", device_id)
-    return match.group(1) if match else None
+    return (match.group(1) if match else None,)
 
 
 def _parse_timestamp(value: object) -> tuple[datetime | None, bool]:
