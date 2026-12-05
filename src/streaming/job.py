@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import posixpath
 from collections.abc import Callable
-from math import isfinite
 from pathlib import PurePosixPath
 from typing import Protocol
 
@@ -16,7 +15,6 @@ from streaming.mongo_summary import (
     SummaryBatch,
 )
 from streaming.spark_summary import read_soil_summary_stream
-from streaming.water_balance import MongoWaterBalanceStore, read_water_balance_stream
 
 
 DEFAULT_SUMMARY_COLLECTION = "soil_summaries_5m"
@@ -79,11 +77,9 @@ def start_soil_summary_query(
     store_batch: Callable[[SummaryBatch], None],
     checkpoint_dir: str,
     once: bool = False,
-    *,
-    output_mode: str = "update",
 ) -> StreamingQueryHandle:
     writer = (
-        summary_stream.writeStream.outputMode(output_mode)
+        summary_stream.writeStream.outputMode("update")
         .option("checkpointLocation", checkpoint_dir)
         .foreachBatch(lambda batch_df, _batch_id: store_batch(batch_df))
     )
@@ -94,7 +90,7 @@ def start_soil_summary_query(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Aggregate Kafka telemetry into soil summaries and daily water balances."
+        description="Aggregate Kafka soil telemetry into independent 5- and 30-minute windows."
     )
     parser.add_argument(
         "--kafka-bootstrap-servers",
@@ -145,12 +141,6 @@ def main() -> int:
         default=2,
     )
     parser.add_argument(
-        "--irrigation-sample-seconds",
-        type=float,
-        default=1.0,
-        help="Valve telemetry cadence in event time (60 for minute-based backfill).",
-    )
-    parser.add_argument(
         "--once",
         action="store_true",
         help="Process currently available Kafka records once and exit.",
@@ -159,8 +149,6 @@ def main() -> int:
 
     if arguments.shuffle_partitions < 1:
         parser.error("--shuffle-partitions must be at least 1")
-    if not isfinite(arguments.irrigation_sample_seconds) or arguments.irrigation_sample_seconds <= 0:
-        parser.error("--irrigation-sample-seconds must be finite and greater than zero")
     try:
         checkpoint_5m, checkpoint_30m = resolve_checkpoint_dirs(
             arguments.checkpoint_dir,
@@ -169,14 +157,6 @@ def main() -> int:
         )
     except ValueError as error:
         parser.error(str(error))
-    water_checkpoint = str(
-        PurePosixPath(arguments.checkpoint_dir).with_name("water-balances-daily-v1")
-    )
-    if posixpath.normpath(water_checkpoint) in {
-        posixpath.normpath(checkpoint_5m),
-        posixpath.normpath(checkpoint_30m),
-    }:
-        parser.error("Daily water balance requires a separate checkpoint path")
 
     from pyspark.sql import SparkSession
 
@@ -201,10 +181,6 @@ def main() -> int:
                 alert_store=alert_store,
             ),
         }
-        water_store = MongoWaterBalanceStore(
-            database["water_balances_daily"],
-            database["irrigation_recommendations"],
-        )
         spark = (
             SparkSession.builder.appName("pidc3b-soil-summaries")
             .config(
@@ -233,20 +209,6 @@ def main() -> int:
                         once=arguments.once,
                     )
                 )
-            queries.append(
-                start_soil_summary_query(
-                    read_water_balance_stream(
-                        spark,
-                        arguments.kafka_bootstrap_servers,
-                        arguments.kafka_topic,
-                        arguments.irrigation_sample_seconds,
-                    ),
-                    water_store.store_batch,
-                    water_checkpoint,
-                    once=arguments.once,
-                    output_mode="append",
-                )
-            )
             if arguments.once:
                 for query in queries:
                     query.awaitTermination()
