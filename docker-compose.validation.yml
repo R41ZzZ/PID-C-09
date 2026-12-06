@@ -1,0 +1,48 @@
+services:
+  mosquitto:
+    ports: !override
+      - "127.0.0.1:2883:1883"
+
+  kafka:
+    ports: !override
+      - "127.0.0.1:29092:19092"
+
+  mongodb:
+    ports: !override
+      - "127.0.0.1:27018:27017"
+
+  mysql:
+    ports: !override
+      - "127.0.0.1:3307:3306"
+
+  postgres:
+    ports: !override
+      - "127.0.0.1:5433:5432"
+
+  simulator:
+    volumes:
+      - validation-live-data:/app/data/generated
+
+  airflow:
+    ports: !override
+      - "127.0.0.1:8180:8080"
+
+  realtime-api:
+    ports: !override
+      - "127.0.0.1:8100:8000"
+
+  grafana:
+    ports: !override
+      - "127.0.0.1:3100:3000"
+
+volumes:
+  spark-checkpoints:
+    name: pidc3b-t7-validation-spark-checkpoints
+  postgres-data:
+    name: pidc3b-t7-validation-postgres-data
+  airflow-logs:
+    name: pidc3b-t7-validation-airflow-logs
+  airflow-data:
+    name: pidc3b-t7-validation-airflow-data
+  validation-live-data:
+    name: pidc3b-t7-validation-live-data
