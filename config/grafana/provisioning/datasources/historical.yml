@@ -1,0 +1,18 @@
+apiVersion: 1
+
+datasources:
+  - name: PID-C-3B Warehouse
+    type: postgres
+    uid: pidc3b-postgres
+    access: proxy
+    url: postgres:5432
+    database: ${POSTGRES_DB}
+    user: ${POSTGRES_USER}
+    secureJsonData:
+      password: ${POSTGRES_PASSWORD}
+    jsonData:
+      postgresVersion: 1600
+      sslmode: disable
+      timescaledb: false
+    isDefault: false
+    editable: false

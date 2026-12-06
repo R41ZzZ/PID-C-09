@@ -105,7 +105,10 @@ Untuk memeriksa kontrak simulator (1 perangkat & 20 perangkat), seed MySQL, inje
 ```sh
 python -m venv .venv
 # Linux/macOS:
-.venv/bin/python -m pip install -r requirements-spark.txt
+.venv/bin/python -m pip install \
+  -r requirements.txt \
+  -r requirements-airflow.txt \
+  -r requirements-spark.txt
 PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_simulator_cli \
   tests.test_simulator_fleet \
@@ -122,14 +125,19 @@ PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_realtime_api \
   tests.test_grafana_provisioning \
   tests.test_compose_t1 \
-  tests.test_compose_t2 -v
+  tests.test_compose_t2 \
+  tests.test_historical_etl \
+  tests.test_compose_t6 -v
 ```
 
 Di Windows PowerShell:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-spark.txt
+.\.venv\Scripts\python.exe -m pip install `
+  -r requirements.txt `
+  -r requirements-airflow.txt `
+  -r requirements-spark.txt
 $env:JAVA_HOME = "C:\path\to\jdk-17"
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 $env:PYSPARK_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
@@ -150,7 +158,9 @@ $env:PYTHONPATH = "src"
   tests.test_realtime_api `
   tests.test_grafana_provisioning `
   tests.test_compose_t1 `
-  tests.test_compose_t2 -v
+  tests.test_compose_t2 `
+  tests.test_historical_etl `
+  tests.test_compose_t6 -v
 ```
 
 ### 2. Membuat histori backfill 7 hari & manifest data kotor (lokal)
@@ -175,7 +185,7 @@ Salin `.env.example` menjadi `.env` (opsional; nilai bawaan lokal dipakai bila `
 docker compose up --build -d
 ```
 
-Layanan yang berjalan meliputi `mysql` (otomatis terisi skema & seed 6 blok + 20 perangkat dari `sql/mysql/`), `mosquitto`, `kafka`, `mongodb`, `bridge`, `simulator` (`--mode live`, 20 perangkat @ ~1 pesan/detik/perangkat + manifest di `data/generated/live_manifest.json`), `spark-summary`, `realtime-api`, dan `grafana`. Spark menjalankan query window 5 dan 30 menit secara independen, menggunakan watermark 10 menit, dan menyimpan summary per durasi. Named volume Docker `pidc3b-spark-checkpoints` dipasang di `/var/lib/pidc3b/checkpoints`; checkpoint query baru berada di `soil-summaries-5m-v2` dan `soil-summaries-30m-v1` agar state lama tidak digunakan ulang. Volume bertahan ketika container dibuat ulang dan tetap ada setelah `docker compose down`; `docker compose down -v` menghapus volume tersebut beserta checkpoint.
+Layanan yang berjalan meliputi `mysql` (otomatis terisi skema & seed 6 blok + 20 perangkat dari `sql/mysql/`), `mosquitto`, `kafka`, `mongodb`, `bridge`, `simulator` (`--mode live`, 20 perangkat @ ~1 pesan/detik/perangkat + manifest di `data/generated/live_manifest.json`), `spark-summary`, `realtime-api`, `postgres`, `airflow`, dan `grafana`. Spark menjalankan query window 5 dan 30 menit secara independen, menggunakan watermark 10 menit, dan menyimpan summary per durasi. Named volume Docker `pidc3b-spark-checkpoints` dipasang di `/var/lib/pidc3b/checkpoints`; checkpoint query baru berada di `soil-summaries-5m-v2` dan `soil-summaries-30m-v1` agar state lama tidak digunakan ulang. Warehouse PostgreSQL memakai named volume `pidc3b-postgres-data`; metadata Airflow dan berkas hasil backfill disimpan pada volume terpisah.
 
 Checkpoint lama sebelumnya berada di `/tmp` dalam container dan tidak memiliki volume persisten. Query baru tidak membaca atau menyalinnya. Karena itu, pembuatan ulang container lama juga membuang filesystem layer yang memuat checkpoint tersebut. Jika checkpoint lama perlu disimpan untuk rollback/arsip, salin secara manual dari container lama **sebelum** Compose membuat ulang container.
 
@@ -183,8 +193,31 @@ Checkpoint lama sebelumnya berada di `/tmp` dalam container dan tidak memiliki v
 - **API ringkasan 30 menit:** `http://127.0.0.1:8000/api/soil-summaries?window_duration=30m`
 - **API alert aktif:** `http://127.0.0.1:8000/api/soil-alerts`
 - **Dashboard Grafana real-time:** `http://127.0.0.1:3000`
+- **UI Airflow:** `http://127.0.0.1:8080`
+- **Dashboard historis Grafana:** pilih **PID-C-3B - Histori dan Mutu Data** di folder PID-C-3B
 - **Menghentikan seluruh layanan (pertahankan checkpoint):** `docker compose down`
-- **Menghapus seluruh layanan dan volume, termasuk checkpoint:** `docker compose down -v`
+- **Menghapus seluruh layanan dan volume (checkpoint, warehouse, dan histori Airflow):** `docker compose down -v`
+
+### 4. Menjalankan T6: backfill tujuh hari dan warehouse
+
+1. Pastikan `.env` berasal dari `.env.example` dan hanya berisi kredensial lokal.
+2. Jalankan layanan yang dibutuhkan (Compose juga memulai dependensi MySQL, PostgreSQL, MongoDB, API, dan Grafana):
+
+   ```sh
+   docker compose up --build -d airflow grafana
+   ```
+
+3. Buka UI Airflow, masuk menggunakan kredensial lokal yang ditampilkan saat service pertama kali berjalan, lalu unpause DAG `t6_historical_warehouse` dan pilih **Trigger DAG**. DAG membuat 201.600 event pada satu sampel/menit/perangkat, menulis manifest, memeriksa kualitas per run, membaca seed MySQL, dan memuat fact/dimensi PostgreSQL.
+4. Tunggu task `load_warehouse` berstatus **success**. Dashboard Grafana historis menyediakan pemilih run untuk melihat tren kelembapan, menit di luar rentang per hari lokal, volume rekomendasi dibanding aktual, serta ringkasan mutu data.
+5. Untuk kueri SQL langsung, ganti nilai `run_id` pada berkas di `sql/postgres/queries/` dengan run yang ditampilkan Airflow. Output dan metadata database berada pada named volume Docker, bukan di Git.
+
+Perintah alternatif untuk membuka DAG secara manual:
+
+```sh
+docker compose exec airflow airflow dags unpause t6_historical_warehouse
+docker compose exec airflow airflow dags trigger t6_historical_warehouse
+docker compose logs -f airflow
+```
 
 ## Pengaturan lokal
 
