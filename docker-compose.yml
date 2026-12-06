@@ -212,6 +212,18 @@ services:
       - --manifest
       - /app/data/generated/live_manifest.json
       - --quiet
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "from pathlib import Path; import time; p=Path('/app/data/generated/live_manifest.json'); raise SystemExit(0 if p.is_file() and time.time() - p.stat().st_mtime < 10 else 1)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
 
   airflow:
     build:
@@ -270,12 +282,19 @@ services:
     mem_limit: 768m
     restart: unless-stopped
     depends_on:
+      mysql:
+        condition: service_healthy
       kafka:
         condition: service_healthy
       mongodb:
         condition: service_healthy
     environment:
       JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-pid_c_3b}
+      MYSQL_USER: ${MYSQL_USER:-pid_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-replace-with-local-password}
     command:
       - spark-submit
       - --master
@@ -301,6 +320,16 @@ services:
       - /var/lib/pidc3b/checkpoints/soil-summaries-5m
     volumes:
       - spark-checkpoints:/var/lib/pidc3b/checkpoints
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pgrep -f '[o]rg.apache.spark.deploy.SparkSubmit' >/dev/null",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
   realtime-api:
     build:
@@ -327,6 +356,10 @@ services:
       - pidc3b
       - --mongo-collection
       - soil_summaries_5m
+      - --mongo-water-balances-collection
+      - water_balances_daily
+      - --mongo-recommendations-collection
+      - irrigation_recommendations
     healthcheck:
       test:
         [
@@ -361,6 +394,16 @@ services:
     volumes:
       - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:3000/api/health >/dev/null",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
 volumes:
   spark-checkpoints:

@@ -386,6 +386,91 @@
       ],
       "title": "Alert Kelembapan Tanah Aktif",
       "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "pidc3b-realtime-infinity"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "displayMode": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 38
+      },
+      "id": 5,
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "columns": [
+            {
+              "selector": "block_id",
+              "text": "Blok Irigasi",
+              "type": "string"
+            },
+            {
+              "selector": "day",
+              "text": "Tanggal (WIB)",
+              "type": "string"
+            },
+            {
+              "selector": "recommendation_status",
+              "text": "Status",
+              "type": "string"
+            },
+            {
+              "selector": "deficit_mm",
+              "text": "Defisit (mm)",
+              "type": "number"
+            },
+            {
+              "selector": "rainfall_mm",
+              "text": "Hujan (mm)",
+              "type": "number"
+            },
+            {
+              "selector": "et0_mm",
+              "text": "ET₀ (mm)",
+              "type": "number"
+            },
+            {
+              "selector": "recommended_volume_l",
+              "text": "Volume Rekomendasi (L)",
+              "type": "number"
+            }
+          ],
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "pidc3b-realtime-infinity"
+          },
+          "filters": [],
+          "format": "table",
+          "global_query_id": "",
+          "parser": "backend",
+          "refId": "A",
+          "root_selector": "",
+          "source": "url",
+          "type": "json",
+          "url": "http://realtime-api:8000/api/irrigation-recommendations",
+          "url_options": {
+            "data": "",
+            "method": "GET"
+          }
+        }
+      ],
+      "title": "Neraca Air Harian & Rekomendasi Irigasi",
+      "type": "table"
     }
   ],
   "refresh": "5s",

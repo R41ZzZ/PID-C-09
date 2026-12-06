@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from streaming.job import (
     DEFAULT_CHECKPOINT_DIR,
+    load_water_balance_config,
     resolve_checkpoint_dirs,
     start_soil_summary_query,
 )
@@ -110,7 +111,60 @@ class RecordingCollection:
             self.documents[key] = replacement.copy()
 
 
+class FakeMySQLCursor:
+    def __init__(self) -> None:
+        self.executed_queries: list[str] = []
+        self._query_index = 0
+        self.closed = False
+
+    def execute(self, query: str) -> None:
+        self.executed_queries.append(query)
+        self._query_index += 1
+
+    def fetchone(self) -> dict[str, object] | None:
+        if self._query_index == 1:
+            return {"latitude_deg": -6.2}
+        return None
+
+    def fetchall(self) -> list[dict[str, object]]:
+        return [
+            {
+                "block_id": "BLK-09",
+                "weather_station_id": "WEATHER-09",
+                "area_m2": 250.0,
+                "irrigation_efficiency": 0.75,
+                "deficit_threshold_mm": 12.0,
+            }
+        ]
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class FakeMySQLConnection:
+    def __init__(self) -> None:
+        self.fake_cursor = FakeMySQLCursor()
+
+    def cursor(self) -> FakeMySQLCursor:
+        return self.fake_cursor
+
+
 class StreamingJobTests(unittest.TestCase):
+    def test_loads_water_balance_configuration_from_mysql_master_data(self) -> None:
+        connection = FakeMySQLConnection()
+
+        latitude, blocks = load_water_balance_config(connection)
+
+        self.assertEqual(latitude, -6.2)
+        self.assertEqual(len(blocks), 1)
+        self.assertEqual(blocks[0].block_id, "BLK-09")
+        self.assertEqual(blocks[0].weather_station_id, "WEATHER-09")
+        self.assertEqual(blocks[0].area_m2, 250.0)
+        self.assertEqual(blocks[0].irrigation_efficiency, 0.75)
+        self.assertEqual(blocks[0].deficit_threshold_mm, 12.0)
+        self.assertEqual(len(connection.fake_cursor.executed_queries), 2)
+        self.assertTrue(connection.fake_cursor.closed)
+
     def test_daily_balance_only_writes_finalized_windows(self) -> None:
         query = start_soil_summary_query(
             FakeSummaryStream([]),
