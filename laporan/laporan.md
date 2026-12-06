@@ -231,6 +231,7 @@ PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_simulator_cli \
   tests.test_simulator_fleet \
   tests.test_simulator_faults_backfill \
+  tests.test_data_quality \
   tests.test_mysql_seed \
   tests.test_bridge_routing \
   tests.test_bridge_ready \
