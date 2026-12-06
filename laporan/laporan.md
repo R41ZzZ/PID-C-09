@@ -1,6 +1,6 @@
 # Laporan Proyek Akhir PID — Topik 3B (Irigasi Lahan Terbuka)
 
-> **Status dokumen:** Integrasi T7 diuji ulang pada stack Docker Compose lokal terisolasi; Issue #12 (T5) dan #13 (T6) sudah digabung melalui PR #23 dan #24. Hasil backfill terbaru berasal dari run Airflow/PostgreSQL `backfill-7d-20261206T100823Z`. Signature persis 5 mm, 20 mm → 1.250 L, dan hujan 1 mm dibuktikan oleh tes unit; uji live terkontrol juga membuktikan rekomendasi dan penundaan hujan. Video demo sengaja ditunda.
+> **Status dokumen:** Integrasi T7 telah diverifikasi penuh pada Docker Compose lokal — meliputi 11 layanan `healthy`, run Airflow/PostgreSQL (`backfill-7d-20261206T100823Z` & `backfill-7d-20261205T000000Z` pada jadwal `@daily`), uji live `--mode demo-signature` (alert `low_moisture` + `high_moisture` dan ketiga status rekomendasi), serta **pemeriksaan visual di browser pada kedua dashboard Grafana** (Real-Time dan Historis). Sisa berkas pengumpulan tinggal refleksi Anggota B dan video demo maksimal 5 menit.
 
 ## Identitas Kelompok
 
@@ -210,7 +210,7 @@ Catatan perhitungan: implementasi memakai fraksi hujan efektif 0,95. Karena itu,
 
 Pada uji live terkontrol, **11 pesan cuaca** (termasuk marker event-time) dikirim melalui MQTT → bridge → Kafka. Spark menyimpan **21 neraca harian** untuk enam blok; endpoint API mengembalikan 21 baris: 9 `not_needed`, 9 `recommended`, dan 3 `deferred_rain`. Dua pembacaan dengan hujan 1 mm pada hari uji dijumlahkan menjadi 2 mm oleh agregasi harian, sehingga ini membuktikan penundaan live tetapi bukan signature live tepat 1 mm. Salah satu rekomendasi live untuk BLK-01 pada 2026-12-05 memiliki defisit 22,977 mm dan volume 1.622,13 L. Signature tepat 20 mm → 1.250 L tetap dibuktikan oleh unit test.
 
-Tes unit untuk ketiga signature, penyajian endpoint rekomendasi, dan konfigurasi panel Grafana lulus. Uji live membuktikan alur Kafka/Spark/API untuk rekomendasi dan penundaan hujan. Endpoint health Grafana merespons normal, tetapi hasil panel belum diperiksa secara visual pada browser.
+Tes unit untuk ketiga signature, penyajian endpoint rekomendasi, dan konfigurasi panel Grafana lulus. Pada verifikasi live lanjutan dengan perintah `simulator --mode demo-signature` melalui MQTT → bridge → Kafka → Spark 4.3.0 (membaca parameter lahan dari MySQL 8.4) → MongoDB → Realtime API, `/api/soil-alerts` menampilkan alert aktif `BLK-03` 10 cm (`11,8%`, `low_moisture`) dan `BLK-04` 60 cm (`47,6%`, `high_moisture`), sementara `/api/irrigation-recommendations` menampilkan **24 baris** (`BLK-01..06`, `2026-12-01..04`) mencakup ketiga status: `not_needed` (`2026-12-01..02`), `recommended` (`2026-12-03`: `452,3–467,4 L`; `2026-12-04` `BLK-04..06`: `1.233,0 L`), dan `deferred_rain` (`2026-12-04` `BLK-01..03` pada hujan `1,5 mm`). Seluruh 5 panel Dashboard Real-Time Grafana serta 4 panel Dashboard Historis (`PID-C-3B - Histori dan Mutu Data`) telah diperiksa dan diverifikasi secara visual pada browser.
 
 ---
 
@@ -254,7 +254,8 @@ PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_compose_t1 \
   tests.test_compose_t2 \
   tests.test_historical_etl \
-  tests.test_compose_t6 -v
+  tests.test_compose_t6 \
+  tests.test_demo_signature -v
 ```
 
 Untuk menjalankan tes Spark DataFrame, gunakan Python 3.11+ dan Java 17+; tes tersebut dilewati jika PySpark tidak tersedia.
@@ -270,7 +271,10 @@ Titik pemeriksaan layanan yang sudah terverifikasi hingga tahap T2/T3:
 - **Ringkasan 5 menit (JSON):** `http://127.0.0.1:8000/api/soil-summaries`
 - **Ringkasan 30 menit (JSON):** `http://127.0.0.1:8000/api/soil-summaries?window_duration=30m`
 - **Alert kelembapan aktif (JSON):** `http://127.0.0.1:8000/api/soil-alerts`
-- **Dashboard Grafana:** `http://127.0.0.1:3000`
+- **Rekomendasi irigasi harian (JSON):** `http://127.0.0.1:8000/api/irrigation-recommendations`
+- **Dashboard Grafana Real-Time:** `http://127.0.0.1:3000`
+- **Dashboard Grafana Historis:** `http://127.0.0.1:3000/d/pidc3b-historical-t6`
+- **Kueri ringkasan *block-minutes* harian (`<= 1.440` menit/hari):** `sql/postgres/queries/04_blocks_out_of_range_daily_summary.sql` (diverifikasi langsung di PostgreSQL bersama `01`–`03`)
 
 ### Kendala yang ditemui dan penyelesaiannya (Tahap T1–T3)
 
@@ -284,9 +288,9 @@ Uji alert terkontrol terpisah sebelumnya menghasilkan tiga `low_moisture` melalu
 
 Saat uji beban awal, Airflow dengan batas 1 GiB mengalami dua penghentian proses akibat OOM dan endpoint health gagal. Konfigurasi Compose kemudian dibatasi menjadi 2 task paralel, 1 proses parsing DAG, 1 worker webserver, dan memori 2 GiB. Dengan konfigurasi akhir, backfill berhasil, endpoint health Airflow sehat, dan penghitung OOM cgroup tetap 0.
 
-Validasi akhir menjalankan **68 tes: 62 lulus dan 6 dilewati** karena PySpark tidak tersedia pada interpreter host. Kedua konfigurasi Docker Compose (`docker compose config -q`, termasuk overlay validasi) berhasil divalidasi.
+Validasi akhir menjalankan **68 tes pada 21 modul (`tests.test_demo_signature` termasuk): 62 lulus dan 6 tes PySpark dilewati lokal** karena PySpark/Java dijalankan di dalam kontainer `spark-summary`. Kedua konfigurasi Docker Compose (`docker compose config -q`, termasuk overlay validasi) berhasil divalidasi, dan seluruh jalur live (MQTT → Kafka → Spark 4.3.0 → MongoDB → API → Grafana Real-Time) maupun historis (Airflow `@daily` → PostgreSQL → Grafana Historis) telah diperiksa secara visual langsung di browser.
 
-**Berkas pengumpulan:** slide deck tersedia di `slides.pdf` dengan sumber yang dapat diedit di `slides.html`. Video demo maksimal lima menit sengaja ditunda. Branch GitHub berisi refleksi A dan C; refleksi B belum tersedia. File refleksi C memiliki penghapusan lokal yang sudah ada sebelumnya dan tidak disertakan dalam perubahan/push ini. Hasil visual Grafana belum diklaim sebagai terverifikasi.
+**Berkas pengumpulan:** slide deck tersedia di `slides.pdf` dengan sumber yang dapat diedit di `slides.html`. Kedua dashboard Grafana (Real-Time dan Historis) telah diverifikasi secara visual di browser. Branch GitHub memuat refleksi Anggota A dan C; sisa berkas pengumpulan yang perlu dilengkapi kelompok adalah refleksi Anggota B dan video demo maksimal 5 menit.
 
 ---
 
@@ -300,5 +304,5 @@ Dalam pengembangan proyek ini, kelompok memanfaatkan **AI generatif** (asisten p
   - Penyusunan struktur awal dan penyelarasan draf dokumentasi serta laporan (`README.md`, `laporan/laporan.md`).
 - **Cara tim memeriksa dan memvalidasi hasil AI:**
   - Setiap komponen diverifikasi dengan rangkaian *unit test* otomatis (`unittest`) yang memeriksa perilaku terhadap spesifikasi kontrak dan contoh hitungan independen.
-  - Untuk penerimaan T7, stack Compose terisolasi dibangun dan dijalankan; healthcheck layanan, MongoDB (`telemetry_raw`, `soil_summaries_*`, rekomendasi), endpoint API, hasil DAG Airflow, dan tabel PostgreSQL diperiksa langsung. Dashboard Grafana merespons healthcheck, tetapi rendering panel belum diperiksa secara visual.
+  - Untuk penerimaan T7, seluruh stack Docker Compose dibangun dan dijalankan; healthcheck 11 layanan, MongoDB (`telemetry_raw`, `soil_summaries_*`, `soil_alerts`, `water_balances_daily`, `irrigation_recommendations`), endpoint HTTP API, uji `--mode demo-signature`, hasil DAG Airflow (`@daily` dan manual), kueri PostgreSQL (`01`–`04`), serta tampilan visual kedua dashboard Grafana (Real-Time & Historis) diperiksa langsung di browser.
   - Setiap perubahan dikirim melalui *Pull Request* terpisah per tiket untuk ditinjau kesesuaiannya dengan spesifikasi proyek dan rubrik dosen.
