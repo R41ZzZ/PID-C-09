@@ -27,6 +27,21 @@ DASHBOARD_JSON = (
     / "dashboards"
     / "soil_realtime_t1.json"
 )
+HISTORICAL_DATASOURCE_CONFIG = (
+    REPOSITORY_ROOT
+    / "config"
+    / "grafana"
+    / "provisioning"
+    / "datasources"
+    / "historical.yml"
+)
+HISTORICAL_DASHBOARD_JSON = (
+    REPOSITORY_ROOT
+    / "config"
+    / "grafana"
+    / "dashboards"
+    / "soil_historical_t6.json"
+)
 
 
 class GrafanaProvisioningTests(unittest.TestCase):
@@ -83,6 +98,41 @@ class GrafanaProvisioningTests(unittest.TestCase):
             "http://realtime-api:8000/api/soil-alerts",
             panel_urls,
         )
+
+    def test_provisions_historical_dashboard_and_uses_environment_credentials(
+        self,
+    ) -> None:
+        datasource_text = HISTORICAL_DATASOURCE_CONFIG.read_text(encoding="utf-8")
+        dashboard = json.loads(
+            HISTORICAL_DASHBOARD_JSON.read_text(encoding="utf-8")
+        )
+
+        self.assertIn("uid: pidc3b-postgres", datasource_text)
+        self.assertIn("password: ${POSTGRES_PASSWORD}", datasource_text)
+        self.assertNotIn("replace-with-local-password", datasource_text)
+        self.assertEqual(dashboard["uid"], "pidc3b-historical-t6")
+        self.assertEqual(
+            {panel["title"] for panel in dashboard["panels"]},
+            {
+                "Kelembapan tanah historis per blok dan kedalaman",
+                "Menit di luar rentang per hari lokal",
+                "Volume rekomendasi dan irigasi aktual",
+                "Ringkasan mutu data per run",
+            },
+        )
+        panel_queries = "\n".join(
+            target["rawSql"]
+            for panel in dashboard["panels"]
+            for target in panel.get("targets", [])
+        )
+        for expected in (
+            "fact_block_hourly",
+            "minutes_out_of_range",
+            "fact_irrigation_recommendation",
+            "fact_data_quality_run",
+            "$run_id",
+        ):
+            self.assertIn(expected, panel_queries)
 
 
 if __name__ == "__main__":

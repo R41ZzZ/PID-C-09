@@ -107,3 +107,23 @@ PYTHONPATH=src .venv/bin/python -m quality.data_quality \
 ```
 
 Kredensial MongoDB lokal tersedia sebagai placeholder di `.env.example`; ekspor `MONGO_URI` sesuai kredensial lokal sebelum menjalankan perintah. Ringkasan juga dicetak ke stdout. Data turunan ditulis ke `quality_findings`, `telemetry_clean`, `telemetry_quarantine`, dan `quality_reports`.
+
+## Backfill histori dan warehouse (T6)
+
+`dags/historical_warehouse.py` menjalankan generator backfill tujuh hari Anggota A, lalu `etl.historical` membaca JSONL per chunk, memakai pemeriksaan T5 tanpa mengubah payload sumber, dan membuat fact per blok/jam/kedalaman. Data cuaca dipetakan ke blok melalui `weather_station_id` MySQL; volume aktual dihitung dari `flow_lpm` hanya saat katup terbuka dengan interval sampel backfill 60 detik. Neraca air dan rekomendasi memakai `calculate_daily_water_balances` Anggota B.
+
+Skema bintang ada di `sql/postgres/01_warehouse.sql`: `fact_block_hourly`, `fact_irrigation_actual_hourly`, `fact_irrigation_recommendation`, dan `fact_data_quality_run` terhubung ke dimensi waktu, blok, perangkat, serta kedalaman. Upsert dimensi dan penggantian fact per `run_id` dilakukan dalam satu transaksi agar trigger ulang DAG idempoten.
+
+Jalankan Airflow dan Grafana melalui Compose:
+
+```sh
+docker compose up --build -d airflow grafana
+docker compose exec airflow airflow dags unpause t6_historical_warehouse
+docker compose exec airflow airflow dags trigger t6_historical_warehouse
+```
+
+Kueri pelaporan ada di `sql/postgres/queries/`; dashboard `soil_historical_t6.json` menampilkan kelembapan, menit di luar rentang per hari lokal, volume irigasi rekomendasi/aktual, dan hitungan mutu data untuk run yang dipilih. Uji transformasi dan backfill tujuh hari tanpa layanan database:
+
+```sh
+PYTHONPATH=src .venv/bin/python -m unittest tests.test_historical_etl -v
+```
