@@ -6,9 +6,10 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from simulator.demo_scenarios import build_demo_signature_events
 from simulator.events import create_soil_sensor_event
 from simulator.faults import FaultConfig
-from simulator.publish import publish_event
+from simulator.publish import MqttBatchPublisher, publish_event
 from simulator.runner import (
     DEFAULT_BACKFILL_START,
     DEFAULT_LIVE_START,
@@ -33,7 +34,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=("single", "live", "backfill"),
+        choices=("single", "live", "backfill", "demo-signature"),
         default="single",
     )
     parser.add_argument("--seed", type=int, default=42)
@@ -68,6 +69,23 @@ def main() -> int:
             publish_event(event, arguments.mqtt_host, broker_port)
         json.dump(event, sys.stdout)
         sys.stdout.write("\n")
+        return 0
+
+    if arguments.mode == "demo-signature":
+        alert_ts = (
+            _parse_utc_timestamp(arguments.start_time).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
+            if arguments.start_time is not None
+            else None
+        )
+        demo_events = build_demo_signature_events(alert_timestamp=alert_ts)
+        if arguments.mqtt_host is not None:
+            with MqttBatchPublisher(arguments.mqtt_host, broker_port) as publisher:
+                publisher.publish_many(demo_events)
+        if not arguments.quiet:
+            for demo_event in demo_events:
+                sys.stdout.write(json.dumps(demo_event) + "\n")
         return 0
 
     try:

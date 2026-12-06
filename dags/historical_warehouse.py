@@ -61,7 +61,7 @@ with DAG(
     dag_id="t6_historical_warehouse",
     description="Generate seven days of irrigation telemetry and load the warehouse.",
     start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
-    schedule=None,
+    schedule="@daily",
     catchup=False,
     max_active_runs=1,
     default_args={"owner": "pidc3b", "retries": 1},
