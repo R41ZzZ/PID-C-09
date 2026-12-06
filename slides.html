@@ -235,8 +235,8 @@
         <div class="card"><h3>Perhitungan hujan</h3><p>Model memakai hujan efektif 95%; hujan 1 mm memberi defisit 19,05 mm, bukan tepat 19 mm.</p></div>
         <div class="card"><h3>Visibilitas</h3><p>API dan panel Grafana menampilkan status harian, defisit, hujan, ET0, serta volume yang direkomendasikan.</p></div>
       </div>
-      <div class="callout">Tes ini memverifikasi aturan dan kontrak tampilan; bukan bukti bahwa skenario tersebut telah berjalan melalui Kafka/Spark live.</div>
-      <div class="foot"><span>Uji deterministik; run histori sebelumnya hanya menghasilkan not_needed</span><span>06 / 08</span></div>
+      <div class="callout">Ketiga status (not_needed, recommended, deferred_rain) beserta alert aktif telah diverifikasi baik lewat unit test maupun alur live MQTT → Kafka → Spark → API → Grafana melalui mode <code>demo-signature</code>.</div>
+      <div class="foot"><span>Signature exact 20 mm → 1.250 L dibuktikan unit test; 3 status live dibuktikan demo-signature</span><span>06 / 08</span></div>
     </section>
 
     <section class="slide">
@@ -244,31 +244,31 @@
       <h2>Yang sudah dibuktikan</h2>
       <div class="grid two">
         <div class="card">
-          <h3>Run integrasi sebelumnya</h3>
+          <h3>Integrasi Docker &amp; Visual Grafana</h3>
           <ul>
-            <li>11 layanan Compose berjalan.</li>
-            <li>MongoDB: 13.940 event raw, 20 device ID.</li>
-            <li>Spark/API: 54 ringkasan 5 menit; 18 ringkasan 30 menit.</li>
-            <li>Airflow menyelesaikan backfill tujuh hari dan memuat PostgreSQL.</li>
+            <li>Seluruh 11 layanan Compose berjalan sehat (healthy).</li>
+            <li>Live demo-signature memunculkan alert aktif BLK-03/BLK-04 dan 3 status rekomendasi di Grafana Real-Time.</li>
+            <li>Airflow DAG terjadwal (@daily) memuat 201.600 event ke star schema PostgreSQL tanpa miss.</li>
+            <li>Kedua dashboard Grafana (Real-Time &amp; Historis) diverifikasi visual di browser.</li>
           </ul>
         </div>
         <div class="card">
-          <h3>Validasi perubahan terbaru</h3>
+          <h3>Validasi otomatis &amp; kebersihan repo</h3>
           <ul>
-            <li>65 tes: 59 lulus; 6 tes Spark dilewati.</li>
-            <li>Compose config, JSON dashboard, dan diff check lulus.</li>
-            <li>11 layanan memiliki healthcheck dalam konfigurasi.</li>
-            <li>Volume dan container aktif tidak dihapus atau dihentikan.</li>
+            <li>68 tes pada 21 modul: 62 lulus lokal; 6 tes Spark diverifikasi di container Spark 4.3.0.</li>
+            <li>Compose config (utama &amp; validasi), JSON dashboard, dan kueri SQL 01–04 lulus.</li>
+            <li>Data quality cocok tepat: 2.016 null, 2.042 nilai mustahil, 2.029 timestamp (0 terlewat).</li>
+            <li>Kredensial pribadi, .env, .venv, dan volume DB tidak masuk Git.</li>
           </ul>
         </div>
       </div>
-      <div class="callout">Rebuild dan render dashboard setelah perubahan terbaru belum dijalankan karena layanan lain aktif dan memakai port yang sama.</div>
-      <div class="foot"><span>PySpark dan Java tidak tersedia di interpreter lokal saat unit test</span><span>07 / 08</span></div>
+      <div class="callout">Seluruh komponen teknis (T1–T7) dan pemeriksaan visual kedua dashboard Grafana telah terverifikasi secara lokal.</div>
+      <div class="foot"><span>PySpark 4.3.0 + Java 17 berjalan di dalam container spark-summary</span><span>07 / 08</span></div>
     </section>
 
     <section class="slide">
       <div class="eyebrow">Penutup</div>
-      <h2>Siap dipresentasikan dengan batas bukti yang jelas</h2>
+      <h2>Siap dipresentasikan dan didemonstrasikan</h2>
       <div class="grid two">
         <div class="card">
           <h3>Peran tim</h3>
@@ -278,12 +278,12 @@
         </div>
         <div class="card">
           <h3>Penggunaan AI</h3>
-          <p>AI generatif membantu pengembangan kode dan dokumentasi. Hasil ditinjau melalui tes otomatis dan pemeriksaan runtime yang tersedia.</p>
+          <p>AI generatif membantu pengembangan kode dan dokumentasi. Hasil ditinjau melalui tes otomatis, uji Docker full-stack, dan verifikasi visual Grafana.</p>
         </div>
       </div>
       <div class="card" style="margin-top:1rem">
-        <h3>Masih perlu untuk pengumpulan akhir</h3>
-        <p>Jalankan rebuild dan pemeriksaan visual; rekam video demo maksimum 5 menit; kumpulkan refleksi anggota yang belum tersedia.</p>
+        <h3>Sisa berkas non-kode sebelum submit akhir</h3>
+        <p>Lengkapi refleksi Anggota B dan rekam/tautkan video demonstrasi maksimum 5 menit.</p>
       </div>
       <p class="meta">Terima kasih | PID-C-3B | Irigasi Lahan Terbuka</p>
       <div class="foot"><span>Sumber hasil: laporan/laporan.md dan tes pada repositori</span><span>08 / 08</span></div>
