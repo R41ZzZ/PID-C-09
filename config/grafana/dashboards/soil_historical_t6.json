@@ -1,0 +1,211 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "pidc3b-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "pidc3b-postgres"
+          },
+          "format": "time_series",
+          "rawSql": "SELECT t.hour_start_utc AS time, f.block_id || ' / ' || d.depth_cm || ' cm' AS metric, f.avg_moisture_pct AS value FROM warehouse.fact_block_hourly AS f JOIN warehouse.dim_time AS t USING (time_key) JOIN warehouse.dim_depth AS d USING (depth_cm) WHERE f.run_id = '$run_id' AND f.avg_moisture_pct IS NOT NULL AND $__timeFilter(t.hour_start_utc) ORDER BY time",
+          "refId": "A"
+        }
+      ],
+      "title": "Kelembapan tanah historis per blok dan kedalaman",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "pidc3b-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "minutes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "id": 2,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "pidc3b-postgres"
+          },
+          "format": "time_series",
+          "rawSql": "SELECT timezone('Asia/Jakarta', t.local_date::timestamp) AS time, f.block_id || ' / ' || d.depth_cm || ' cm' AS metric, SUM(f.minutes_out_of_range) AS value FROM warehouse.fact_block_hourly AS f JOIN warehouse.dim_time AS t USING (time_key) JOIN warehouse.dim_depth AS d USING (depth_cm) WHERE f.run_id = '$run_id' AND $__timeFilter(t.hour_start_utc) GROUP BY t.local_date, f.block_id, d.depth_cm ORDER BY time, value DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Menit di luar rentang per hari lokal",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "pidc3b-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "liters"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "id": 3,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "pidc3b-postgres"
+          },
+          "format": "time_series",
+          "rawSql": "WITH actual_by_day AS (SELECT t.local_date, f.block_id, SUM(f.actual_volume_l) AS actual_volume_l FROM warehouse.fact_irrigation_actual_hourly AS f JOIN warehouse.dim_time AS t USING (time_key) WHERE f.run_id = '$run_id' GROUP BY t.local_date, f.block_id) SELECT timezone('Asia/Jakarta', t.local_date::timestamp) AS time, r.block_id || ' / rekomendasi' AS metric, COALESCE(r.recommended_volume_l, 0) AS value FROM warehouse.fact_irrigation_recommendation AS r JOIN warehouse.dim_time AS t USING (time_key) WHERE r.run_id = '$run_id' AND $__timeFilter(t.hour_start_utc) UNION ALL SELECT timezone('Asia/Jakarta', t.local_date::timestamp) AS time, r.block_id || ' / aktual' AS metric, COALESCE(a.actual_volume_l, 0) AS value FROM warehouse.fact_irrigation_recommendation AS r JOIN warehouse.dim_time AS t USING (time_key) LEFT JOIN actual_by_day AS a ON a.local_date = t.local_date AND a.block_id = r.block_id WHERE r.run_id = '$run_id' AND $__timeFilter(t.hour_start_utc) ORDER BY time, metric",
+          "refId": "A"
+        }
+      ],
+      "title": "Volume rekomendasi dan irigasi aktual",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "pidc3b-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "id": 4,
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "pidc3b-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT error_type, manifest_count AS disisipkan, detected_count AS terdeteksi, missed_count AS terlewat, over_detected_count AS terdeteksi_lebih FROM warehouse.fact_data_quality_run WHERE run_id = '$run_id' ORDER BY error_type",
+          "refId": "A"
+        }
+      ],
+      "title": "Ringkasan mutu data per run",
+      "type": "table"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": [
+    "pid-c-3b",
+    "historical",
+    "warehouse"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "postgres",
+          "uid": "pidc3b-postgres"
+        },
+        "definition": "SELECT DISTINCT run_id AS \"__text\", run_id AS \"__value\" FROM warehouse.fact_block_hourly ORDER BY run_id DESC",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Backfill run",
+        "name": "run_id",
+        "options": [],
+        "query": "SELECT DISTINCT run_id AS \"__text\", run_id AS \"__value\" FROM warehouse.fact_block_hourly ORDER BY run_id DESC",
+        "refresh": 1,
+        "regex": "",
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "2026-11-24T00:00:00.000Z",
+    "to": "2026-12-01T00:00:00.000Z"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "PID-C-3B - Histori dan Mutu Data",
+  "uid": "pidc3b-historical-t6",
+  "version": 1
+}

@@ -117,6 +117,28 @@ services:
       timeout: 5s
       retries: 15
 
+  postgres:
+    image: postgres:16
+    mem_limit: 384m
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pid_c_3b_dw}
+      POSTGRES_USER: ${POSTGRES_USER:-pid_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace-with-local-password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./sql/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-pid_user} -d ${POSTGRES_DB:-pid_c_3b_dw}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   bridge:
     build:
       context: .
@@ -190,6 +212,56 @@ services:
       - --manifest
       - /app/data/generated/live_manifest.json
       - --quiet
+
+  airflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    mem_limit: 1024m
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-pid_user}:${POSTGRES_PASSWORD:-replace-with-local-password}@postgres:5432/${POSTGRES_DB:-pid_c_3b_dw}
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-local-only-change-me}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-pid_c_3b}
+      MYSQL_USER: ${MYSQL_USER:-pid_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-replace-with-local-password}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-pid_c_3b_dw}
+      POSTGRES_USER: ${POSTGRES_USER:-pid_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace-with-local-password}
+      BACKFILL_OUTPUT_DIR: /opt/airflow/data/generated
+      PYTHONPATH: /opt/airflow/src
+    command: standalone
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - ./src:/opt/airflow/src:ro
+      - ./sql/postgres:/opt/airflow/sql/postgres:ro
+      - airflow-logs:/opt/airflow/logs
+      - airflow-data:/opt/airflow/data/generated
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/health', timeout=5).read()",
+        ]
+      interval: 10s
+      timeout: 6s
+      retries: 20
 
   spark-summary:
     build:
@@ -275,12 +347,17 @@ services:
     depends_on:
       realtime-api:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
     environment:
       GF_INSTALL_PLUGINS: "https://github.com/grafana/grafana-infinity-datasource/releases/download/v2.11.0/yesoreyeram-infinity-datasource-2.11.0.linux_amd64.zip;yesoreyeram-infinity-datasource"
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/soil_realtime_t1.json
       REALTIME_API_URL: http://realtime-api:8000
+      POSTGRES_DB: ${POSTGRES_DB:-pid_c_3b_dw}
+      POSTGRES_USER: ${POSTGRES_USER:-pid_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace-with-local-password}
     volumes:
       - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
@@ -288,3 +365,9 @@ services:
 volumes:
   spark-checkpoints:
     name: pidc3b-spark-checkpoints
+  postgres-data:
+    name: pidc3b-postgres-data
+  airflow-logs:
+    name: pidc3b-airflow-logs
+  airflow-data:
+    name: pidc3b-airflow-data

@@ -1,6 +1,6 @@
 # Laporan Proyek Akhir PID — Topik 3B (Irigasi Lahan Terbuka)
 
-> **Status dokumen:** Draf Gelombang 1 — diperbarui hingga progres **T1–T4** (arsitektur, perangkat, format pesan, mekanisme mutu data, implementasi inti neraca air & rekomendasi, cara menjalankan, dan pengungkapan penggunaan AI sudah dilengkapi). Bagian bertanda `[Menunggu hasil T5/T6/T7]` akan diisi menggunakan angka dan bukti nyata setelah seluruh pipeline selesai dijalankan penuh.
+> **Status dokumen:** Draf Gelombang 1 — mencakup progres **T1–T6**. PR #23 untuk T5 sudah digabung. ETL Pandas, DAG Airflow, pemuatan PostgreSQL, dan kueri warehouse telah diverifikasi melalui run Docker lokal `backfill-7d-20261206T011541Z` (201.600 event, 3.024 fact kelembapan, 1.008 fact volume aktual, dan 42 fact rekomendasi). Dashboard historis telah diprovisikan; pemeriksaan visual akhir dilakukan pada tahap integrasi T7.
 
 ## Identitas Kelompok
 
@@ -39,7 +39,6 @@ flowchart LR
     API --> GRAFANA["Grafana Dashboard<br/>(Real-time & Historis)"]
 
     MYSQL[("MySQL Master Data<br/>6 blok, 20 perangkat, ambang")] --> AIRFLOW["Airflow DAG<br/>(ETL Pandas + Data Quality + Neraca Air)"]
-    MONGO_RAW --> AIRFLOW
     SIM -.->|Backfill 7 hari JSONL + Manifest| AIRFLOW
     AIRFLOW --> PG[("PostgreSQL Warehouse<br/>Star Schema")]
     PG --> GRAFANA
@@ -62,9 +61,9 @@ flowchart LR
 | Raw Storage | MongoDB 7.0 (`telemetry_raw`) | `src/bridge/mongo.py` | Selesai (`#8`, `#9`) |
 | Master Data | MySQL 8.4 (`pid_c_3b`) | `sql/mysql/01_schema.sql`, `02_seed.sql` | Selesai (`#9`) |
 | Stream Processing | Spark Structured Streaming (PySpark 4.3.0) | `src/streaming/` (`spark_summary.py`, `water_balance.py`, `job.py`) | Window 5m/30m, Alert (`#10`), & mesin neraca air harian (`#11`) masuk `main`; integrasi MySQL & panel rekomendasi diselaraskan di T7 |
-| Batch ETL & Data Quality | Pandas + Airflow DAG | `src/quality/`, `src/etl/`, `dags/` | `[Menunggu Tiket #12 & #13]` |
-| Data Warehouse | PostgreSQL (Star Schema) | `sql/postgres/` | `[Menunggu Tiket #13]` |
-| Dashboard | Grafana 11.3.0 + Realtime API | `src/dashboard/`, `config/grafana/` | Panel real-time 5m/30m/alert selesai (`#8`, `#10`); Historis & rekomendasi menyusul |
+| Batch ETL & Data Quality | Pandas + Airflow DAG | `src/quality/`, `src/etl/`, `dags/` | T5 digabung melalui PR #23; DAG T6 sukses pada backfill Docker tujuh hari |
+| Data Warehouse | PostgreSQL (Star Schema) | `sql/postgres/` | Skema, pemuatan per run, kueri, dan hitungan fact diverifikasi pada PostgreSQL Docker |
+| Dashboard | Grafana 11.3.0 + Realtime API/PostgreSQL | `src/dashboard/`, `config/grafana/` | Panel real-time selesai; dashboard historis T6 diprovisikan, pemeriksaan visual akhir di T7 |
 
 ---
 
@@ -149,13 +148,15 @@ Semua perangkat memakai amplop JSON seragam (`schema_version`, `device_id`, `dev
 
 ## Skema bintang gudang data
 
-> `[Menunggu hasil Tiket #13 / T6 untuk finalisasi DDL PostgreSQL, diagram relasi, dan hasil kueri aktual]`
+DDL PostgreSQL tersedia di `sql/postgres/01_warehouse.sql`. Grain fakta dan dimensinya:
 
-Rancangan yang disepakati pada spesifikasi `#5` dan `#7` menggunakan PostgreSQL dengan:
-- **Tabel Fakta:**
-  - `fact_block_hourly` (grain: 1 baris per blok per jam — ringkasan kelembapan per kedalaman dari rata-rata dua probe, ET, hujan, defisit air, volume irigasi aktual, dan jumlah menit di luar rentang normal 15–45% VWC).
-  - `fact_irrigation_event` (grain: 1 baris per rekomendasi irigasi — defisit pemicu, ambang, volume rekomendasi dalam liter, dan status penundaan hujan).
-- **Tabel Dimensi:** `dim_time`, `dim_block`, `dim_device`, dan `dim_depth`.
+- `fact_block_hourly`: satu baris per run, blok, jam lokal, dan kedalaman; memuat rata-rata kelembapan/suhu, jumlah sampel valid, serta menit di luar rentang per kedalaman. Nilai per menit dirata-ratakan antarprobe yang valid sebelum agregasi per jam.
+- `fact_irrigation_actual_hourly`: satu baris per run, blok, katup, dan jam; volume aktual adalah jumlah `flow_lpm × durasi_sampel/60` hanya ketika `valve_open` benar. Backfill memakai interval sampel 60 detik.
+- `fact_irrigation_recommendation`: satu baris per run, blok, dan hari lokal; status mengikuti `calculate_daily_water_balances` Anggota B (`not_needed`, `recommended`, atau `deferred_rain`).
+- `fact_data_quality_run`: satu baris per run dan jenis gangguan; membandingkan jumlah manifest, terdeteksi, terlewat, dan terdeteksi berlebih.
+- Dimensi: `dim_time` (jam UTC beserta tanggal/jam lokal), `dim_block` (seed MySQL), `dim_device` (seed MySQL), dan `dim_depth` (10/30/60 cm).
+
+Fact menyimpan `run_id`; pemuatan ulang run yang sama mengganti fakta run tersebut dalam transaksi dan tidak mencampur hasil backfill lain. Kueri analisis disimpan di `sql/postgres/queries/`.
 
 ---
 
@@ -171,17 +172,19 @@ Simulator (`src/simulator/faults.py`) menyisipkan **3 jenis data kotor** dengan 
 
 Event telemetri **tidak pernah diberi penanda injeksi khusus**. Jumlah pasti kesalahan yang disisipkan ditulis ke berkas manifest JSON terpisah per `run_id`.
 - **Di jalur streaming (`src/streaming/spark_summary.py` & `src/quality/soil_validation.py`):** field di luar batas fisik (`moisture_pct` di luar `0–100%`, `soil_temp_c` di luar `-10–60 °C`) dan `null` disaring secara terpisah agar field valid lain tetap terhitung; timestamp diparsing aman dengan `try_to_timestamp` sementara data mentah tetap disimpan utuh di MongoDB `telemetry_raw`.
-- **Di jalur batch (`#12` / `#13`):** ETL Pandas menormalisasi seluruh format timestamp yang dapat diparsing ke UTC, mengarantina event yang timestamp-nya rusak, dan membandingkan jumlah temuan terhadap manifest simulator.
+- **Di jalur batch (`#12` / `#13`):** ETL Pandas memakai `quality.data_quality.process_quality_run` per chunk, sehingga timestamp yang dapat diparse menjadi UTC, timestamp rusak dikeluarkan dari fakta dan dihitung sebagai karantina, nilai null/tidak fisik dikecualikan per field, dan jumlah temuan dibandingkan dengan manifest. Payload JSONL mentah tidak ditimpa.
 
 ### Ringkasan perbandingan mutu data (Backfill 7 hari)
 
-> `[Menunggu hasil eksekusi ETL Pandas Tiket #12 & #13 pada dataset backfill 7 hari (201.600 event)]`
+Run `backfill-7d-20261206T011541Z` menyelesaikan seluruh **201.600 event** pada DAG Airflow. Manifest dan ETL mencatat jumlah yang sama untuk setiap jenis gangguan; tidak ada temuan yang terlewat atau terdeteksi berlebih.
 
 | Jenis masalah | Disisipkan | Ditemukan | Terlewat | Penanganan |
 |---|---:|---:|---:|---|
-| Nilai kosong (`null`) | `[T5/T6]` | `[T5/T6]` | `[T5/T6]` | Dikecualikan dari agregasi per field; field valid lain dipertahankan |
-| Nilai di luar batas fisik | `[T5/T6]` | `[T5/T6]` | `[T5/T6]` | Disaring per field (`0–100%` moisture, `-10–60 °C` suhu tanah, dll.) |
-| Format atau zona waktu tidak konsisten | `[T5/T6]` | `[T5/T6]` | `[T5/T6]` | Format parseable dinormalisasi ke UTC; format rusak dikarantina |
+| Nilai kosong (`null`) | 2.016 | 2.016 | 0 | Dikecualikan dari agregasi per field; field valid lain dipertahankan |
+| Nilai di luar batas fisik | 2.042 | 2.042 | 0 | Disaring per field (`0–100%` moisture, `-10–60 °C` suhu tanah, dll.) |
+| Format atau zona waktu tidak konsisten | 2.029 | 2.029 | 0 | Format parseable dinormalisasi ke UTC; format rusak dikarantina |
+
+Pemeriksaan PostgreSQL untuk run tersebut menemukan 6 blok, 20 perangkat, dan 3 kedalaman pada dimensi; 3.024 baris kelembapan per jam, 1.008 baris volume aktual per jam, dan 42 rekomendasi per blok/hari.
 
 *Catatan observasi uji live awal T2 (`run_id: live-20dev-seed42`, `total_events: 8.620`):* manifest mencatat penyisipan `null_measurement: 86`, `impossible_value: 103`, dan `inconsistent_timestamp: 73` (`wib_offset_iso: 15`, `epoch_seconds: 16`, `slash_local: 18`, `unparseable: 24`), seluruhnya tersimpan utuh di `telemetry_raw` tanpa menghentikan pipeline streaming.
 
@@ -207,11 +210,11 @@ Aturan penjadwalan irigasi berbasis neraca air harian yang disepakati (spesifika
 
 ## Temuan berdasarkan data
 
-> `[Akan diisi dengan 3 temuan berbasis data nyata setelah backfill 7 hari, ETL, dan kueri warehouse PostgreSQL pada Tiket #13–#14 selesai dijalankan]`
+Temuan berikut berasal dari backfill sintetis seed 42 dengan `run_id` `backfill-7d-20261206T011541Z`; hasil ini menggambarkan run uji tersebut, bukan pengukuran lahan nyata.
 
-1. `[Menunggu hasil analisis warehouse — mis. peringkat blok dengan menit di luar rentang normal terbanyak per hari]`
-2. `[Menunggu hasil analisis warehouse — mis. perbandingan total volume rekomendasi vs volume irigasi aktual per blok/hari]`
-3. `[Menunggu hasil analisis mutu data & pola harian — mis. perbandingan tingkat anomali per jenis perangkat dan pengaruh hujan/irigasi terhadap pemulihan kelembapan]`
+1. Pada 2026-11-29, BLK-03 mencatat 1.763 menit-kedalaman di luar rentang kelembapan 15–45%, tertinggi pada agregat blok/hari dalam run ini.
+2. Seluruh 42 pasangan blok/hari berstatus `not_needed`; tidak ada volume rekomendasi pada periode simulasi. Katup tetap mencatat aliran aktual terukur; maksimum harian 675,6 L terjadi di BLK-03 pada 2026-11-26.
+3. Ketiga jenis gangguan terdeteksi sesuai manifest: 2.016 nilai null, 2.042 nilai mustahil, dan 2.029 timestamp tidak konsisten; setiap jenis memiliki 0 temuan terlewat.
 
 ---
 
@@ -240,7 +243,9 @@ PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_realtime_api \
   tests.test_grafana_provisioning \
   tests.test_compose_t1 \
-  tests.test_compose_t2 -v
+  tests.test_compose_t2 \
+  tests.test_historical_etl \
+  tests.test_compose_t6 -v
 ```
 
 *(Untuk juga menjalankan `tests.test_spark_summary_validation` secara lokal, pasang `requirements-spark.txt` dengan Java 17+).*
