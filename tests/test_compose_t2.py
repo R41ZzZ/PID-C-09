@@ -69,6 +69,11 @@ class ComposeAndPipelineT2Tests(unittest.TestCase):
         self.assertIn("MYSQL_DATABASE", compose_text)
         self.assertIn("SIMULATOR_MODE:-live", compose_text)
         self.assertIn("./data/generated:/app/data/generated", compose_text)
+        self.assertIn("live_manifest.json", compose_text)
+        self.assertIn("MYSQL_HOST: mysql", compose_text)
+        self.assertIn("condition: service_healthy", compose_text)
+        self.assertIn("pgrep -f", compose_text)
+        self.assertIn("/api/health", compose_text)
         self.assertGreaterEqual(compose_text.count("mem_limit:"), 9)
 
 

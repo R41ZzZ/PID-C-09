@@ -210,6 +210,71 @@ class RealtimeApiTests(unittest.TestCase):
         self.assertEqual(payload[0]["alert_type"], "low_moisture")
         self.assertEqual(payload[0]["threshold_pct"], 15.0)
 
+    def test_irrigation_endpoint_shows_status_and_recommended_volume(self) -> None:
+        balances = InMemorySummaryCollection(
+            [
+                {
+                    "block_id": "BLK-01",
+                    "day": "2026-12-03",
+                    "recommendation_status": "deferred_rain",
+                    "deficit_mm": 19.05,
+                    "rainfall_mm": 1.0,
+                    "et0_mm": 5.0,
+                },
+                {
+                    "block_id": "BLK-01",
+                    "day": "2026-12-01",
+                    "recommendation_status": "not_needed",
+                    "deficit_mm": 5.0,
+                    "rainfall_mm": 0.0,
+                    "et0_mm": 5.0,
+                },
+                {
+                    "block_id": "BLK-01",
+                    "day": "2026-12-02",
+                    "recommendation_status": "recommended",
+                    "deficit_mm": 20.0,
+                    "rainfall_mm": 0.0,
+                    "et0_mm": 5.0,
+                },
+            ]
+        )
+        recommendations = InMemorySummaryCollection(
+            [
+                {
+                    "block_id": "BLK-01",
+                    "day": "2026-12-02",
+                    "recommended_volume_l": 1250.0,
+                }
+            ]
+        )
+        server = create_realtime_api_server(
+            InMemorySummaryCollection([]),
+            "127.0.0.1",
+            0,
+            water_balances_collection=balances,
+            recommendations_collection=recommendations,
+        )
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        host, port = server.server_address[:2]
+
+        with urlopen(
+            f"http://{host}:{port}/api/irrigation-recommendations?block_id=BLK-01",
+            timeout=5,
+        ) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+
+        self.assertEqual(
+            [record["recommendation_status"] for record in payload],
+            ["not_needed", "recommended", "deferred_rain"],
+        )
+        self.assertEqual(payload[1]["recommended_volume_l"], 1250.0)
+        self.assertIsNone(payload[0]["recommended_volume_l"])
+        self.assertIsNone(payload[2]["recommended_volume_l"])
+
 
 if __name__ == "__main__":
     unittest.main()

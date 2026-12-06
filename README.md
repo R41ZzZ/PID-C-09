@@ -1,8 +1,8 @@
 # PID-C-3B — Irigasi Lahan Terbuka
 
-Repositori pengerjaan proyek akhir Pengolahan dan Integrasi Data, Topik 3 Varian B. Sistem yang akan dibangun mensimulasikan sensor tanah, stasiun cuaca, dan katup irigasi untuk menghitung defisit air serta memberi rekomendasi irigasi.
+Repositori proyek akhir Pengolahan dan Integrasi Data, Topik 3 Varian B. Sistem mensimulasikan sensor tanah, stasiun cuaca, dan katup irigasi untuk menghitung defisit air serta memberi rekomendasi irigasi.
 
-> **Status:** spesifikasi, pembagian kerja, dan tiket tersedia. Implementasi sistem masih dikerjakan dan belum diverifikasi menyeluruh.
+> **Status:** implementasi T1–T6 tersedia. T7 berfokus pada integrasi, verifikasi hasil, dan kelengkapan berkas pengumpulan; hasil aktual dan batas verifikasinya dicatat di [`laporan/laporan.md`](laporan/laporan.md).
 
 ## Mulai dari sini
 
@@ -13,7 +13,7 @@ Repositori pengerjaan proyek akhir Pengolahan dan Integrasi Data, Topik 3 Varian
 
 Tiket kerja resmi disimpan di **GitHub Issues**. Folder `.scratch/` hanya berisi pintasan dan catatan, bukan salinan tiket. Sebelum mulai, buka tiket yang ditugaskan kepadamu dan pastikan semua tiket penghalangnya sudah selesai.
 
-## Sistem yang akan dibangun
+## Sistem
 
 ```text
 Simulator Python → MQTT → Kafka → Spark Structured Streaming → peringatan dan ringkasan
@@ -67,7 +67,7 @@ Tahapan ini berbasis hasil, bukan jadwal mingguan. Ketentuan penilaian resmi tet
 ├── .env.example              # nama variabel lokal tanpa rahasia
 ├── .scratch/README.md        # pintasan ke GitHub Issues
 ├── laporan/
-│   └── laporan.md            # kerangka laporan kelompok
+│   └── laporan.md            # laporan dan hasil pengujian
 ├── config/                   # seed dan konfigurasi simulator
 ├── dags/                     # DAG Airflow
 ├── docs/agents/              # pengaturan tiket dan panduan istilah proyek
@@ -83,24 +83,24 @@ Tahapan ini berbasis hasil, bukan jadwal mingguan. Ketentuan penilaian resmi tet
     └── dashboard/             # tampilan waktu nyata — B; historis — C
 ```
 
-Folder komponen masih berupa kerangka. Kode dan `docker-compose.yml` akan ditambahkan melalui tiket implementasi. Jangan masukkan kata sandi pribadi, lingkungan Python, volume basis data, atau data histori hasil pembuatan ke Git.
+Folder komponen berisi implementasi anggota A, B, dan C. Jangan masukkan kata sandi pribadi, lingkungan Python, volume basis data, atau data histori hasil pembuatan ke Git.
 
 ## Berkas pengumpulan
 
 - `docker-compose.yml` dan README dengan langkah menjalankan dari awal.
-- [Kerangka laporan](laporan/laporan.md) berisi bagian-bagian yang perlu dilengkapi. Isi angka dan hasil analisis setelah sistem dijalankan.
-- `slides.pdf`, video demonstrasi maksimal 5 menit atau tautannya, serta refleksi tiap anggota.
+- [Laporan](laporan/laporan.md) berisi arsitektur, hasil run yang diverifikasi, dan batasan verifikasi yang masih tersisa.
+- `slides.pdf` (sumber yang dapat diedit: `slides.html`), video demonstrasi maksimal 5 menit atau tautannya, serta refleksi tiap anggota.
 - Gunakan [template refleksi](refleksi/TEMPLATE.md). Salin menjadi satu berkas per anggota setelah nama/NIM ditetapkan.
 
 Laporan akhir wajib memuat arsitektur, format pesan, skema bintang, jumlah data bermasalah yang disisipkan dan terdeteksi, hasil tantangan khas, sedikitnya tiga temuan berbasis data, serta bagian penggunaan AI.
 
-## Menjalankan sistem (Alur T1, T2, dan ringkasan live Issue #10)
+## Menjalankan sistem (T1–T7)
 
 ### 1. Uji unit lokal ringan (tanpa Docker)
 
 PySpark lokal dipatok ke **4.3.0** di `requirements-spark.txt`, selaras dengan image Spark; `requirements.txt` tetap untuk layanan Python non-Spark agar tidak memasang Spark ke image API. Spark 4.3.0 memerlukan Python 3.11 atau lebih baru dan Java 17 atau lebih baru. Pada Windows, pastikan `JAVA_HOME` menunjuk ke JDK 17+ dan `bin`-nya ada di `PATH`; arahkan worker PySpark ke interpreter environment proyek.
 
-Untuk memeriksa kontrak simulator (1 perangkat & 20 perangkat), seed MySQL, injeksi data kotor & manifest, mode backfill 7 hari, routing bridge, agregasi 5 menit, runner Spark, API ringkasan, dan provisioning Grafana tanpa menyalakan Docker:
+Untuk memeriksa kontrak simulator (1 perangkat & 20 perangkat), seed MySQL, injeksi data kotor & manifest, mode backfill 7 hari, routing bridge, agregasi Spark, API ringkasan/rekomendasi, ETL warehouse, dan provisioning Grafana tanpa menyalakan Docker:
 
 ```sh
 python -m venv .venv
@@ -121,6 +121,7 @@ PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_soil_validation \
   tests.test_spark_summary_validation \
   tests.test_soil_alert_state \
+  tests.test_water_balance \
   tests.test_mongo_summary \
   tests.test_streaming_job \
   tests.test_realtime_api \
@@ -155,6 +156,7 @@ $env:PYTHONPATH = "src"
   tests.test_soil_validation `
   tests.test_spark_summary_validation `
   tests.test_soil_alert_state `
+  tests.test_water_balance `
   tests.test_mongo_summary `
   tests.test_streaming_job `
   tests.test_realtime_api `
@@ -194,6 +196,7 @@ Checkpoint lama sebelumnya berada di `/tmp` dalam container dan tidak memiliki v
 - **API ringkasan 5 menit (default):** `http://127.0.0.1:8000/api/soil-summaries`
 - **API ringkasan 30 menit:** `http://127.0.0.1:8000/api/soil-summaries?window_duration=30m`
 - **API alert aktif:** `http://127.0.0.1:8000/api/soil-alerts`
+- **API neraca air & rekomendasi harian:** `http://127.0.0.1:8000/api/irrigation-recommendations`
 - **Dashboard Grafana real-time:** `http://127.0.0.1:3000`
 - **UI Airflow:** `http://127.0.0.1:8080`
 - **Dashboard historis Grafana:** pilih **PID-C-3B - Histori dan Mutu Data** di folder PID-C-3B
@@ -212,6 +215,16 @@ Checkpoint lama sebelumnya berada di `/tmp` dalam container dan tidak memiliki v
 3. Buka UI Airflow, masuk menggunakan kredensial lokal yang ditampilkan saat service pertama kali berjalan, lalu unpause DAG `t6_historical_warehouse` dan pilih **Trigger DAG**. DAG membuat 201.600 event pada satu sampel/menit/perangkat, menulis manifest, memeriksa kualitas per run, membaca seed MySQL, dan memuat fact/dimensi PostgreSQL.
 4. Tunggu task `load_warehouse` berstatus **success**. Dashboard Grafana historis menyediakan pemilih run untuk melihat tren kelembapan, menit di luar rentang per hari lokal, volume rekomendasi dibanding aktual, serta ringkasan mutu data.
 5. Untuk kueri SQL langsung, ganti nilai `run_id` pada berkas di `sql/postgres/queries/` dengan run yang ditampilkan Airflow. Output dan metadata database berada pada named volume Docker, bukan di Git.
+
+### 5. Memeriksa kesiapan layanan
+
+Periksa status healthcheck tanpa menghapus atau membuat ulang volume:
+
+```sh
+docker compose ps
+```
+
+Pastikan layanan berstatus `healthy`; simulator dinyatakan sehat jika manifest live terus diperbarui, sedangkan Spark diperiksa berdasarkan proses `SparkSubmit`. API health dapat diperiksa melalui `http://127.0.0.1:8000/health`, dan Grafana melalui `http://127.0.0.1:3000/api/health`.
 
 Perintah alternatif untuk membuka DAG secara manual:
 
