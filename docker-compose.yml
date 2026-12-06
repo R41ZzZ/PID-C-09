@@ -28,7 +28,7 @@ services:
 
   kafka:
     image: apache/kafka:3.9.1
-    mem_limit: 512m
+    mem_limit: 768m
     ports:
       - "127.0.0.1:19092:19092"
     environment:
@@ -229,7 +229,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.airflow
-    mem_limit: 1024m
+    mem_limit: 2g
     restart: unless-stopped
     depends_on:
       mysql:
@@ -242,6 +242,9 @@ services:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__PARALLELISM: "2"
+      AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+      AIRFLOW__WEBSERVER__WORKERS: "1"
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-pid_user}:${POSTGRES_PASSWORD:-replace-with-local-password}@postgres:5432/${POSTGRES_DB:-pid_c_3b_dw}
       AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-local-only-change-me}
       MYSQL_HOST: mysql
