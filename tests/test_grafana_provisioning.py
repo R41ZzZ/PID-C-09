@@ -98,6 +98,31 @@ class GrafanaProvisioningTests(unittest.TestCase):
             "http://realtime-api:8000/api/soil-alerts",
             panel_urls,
         )
+        self.assertIn(
+            "http://realtime-api:8000/api/irrigation-recommendations",
+            panel_urls,
+        )
+        irrigation_panel = next(
+            panel
+            for panel in panels
+            if panel["title"] == "Neraca Air Harian & Rekomendasi Irigasi"
+        )
+        irrigation_columns = {
+            column["selector"]
+            for column in irrigation_panel["targets"][0]["columns"]
+        }
+        self.assertEqual(
+            irrigation_columns,
+            {
+                "block_id",
+                "day",
+                "recommendation_status",
+                "deficit_mm",
+                "rainfall_mm",
+                "et0_mm",
+                "recommended_volume_l",
+            },
+        )
 
     def test_provisions_historical_dashboard_and_uses_environment_credentials(
         self,

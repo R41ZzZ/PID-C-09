@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from streaming.water_balance import (
     BlockWaterConfig,
@@ -34,6 +35,64 @@ class WaterBalanceTests(unittest.TestCase):
         self.assertAlmostEqual(
             recommended.recommended_volume_l, (recommended.deficit_mm - 5) * 100 / 0.8
         )
+
+    def test_signature_five_mm_is_not_needed(self):
+        blocks = [BlockWaterConfig("BLK-01", "WEATHER-01", 100, 0.8, 10)]
+        observation = DailyWaterObservation("BLK-01", "2026-12-01", 20, 35, 27, 0, 0)
+
+        with patch(
+            "streaming.water_balance.hargreaves_samani_et0_mm",
+            return_value=5.0,
+        ):
+            (balance,) = calculate_daily_water_balances([observation], blocks)
+
+        self.assertEqual(balance.deficit_mm, 5.0)
+        self.assertEqual(balance.recommendation_status, "not_needed")
+        self.assertIsNone(balance.recommended_volume_l)
+
+    def test_signature_twenty_mm_recommends_1250_liters(self):
+        blocks = [BlockWaterConfig("BLK-01", "WEATHER-01", 100, 0.8, 10)]
+        previous_day = DailyWaterObservation(
+            "BLK-01", "2026-12-01", 20, 35, 27, 0, 0
+        )
+        current_day = DailyWaterObservation(
+            "BLK-01", "2026-12-02", 20, 35, 27, 0, 0
+        )
+
+        with patch(
+            "streaming.water_balance.hargreaves_samani_et0_mm",
+            side_effect=(15.0, 5.0),
+        ):
+            _, balance = calculate_daily_water_balances(
+                [previous_day, current_day],
+                blocks,
+            )
+
+        self.assertEqual(balance.deficit_mm, 20.0)
+        self.assertEqual(balance.recommendation_status, "recommended")
+        self.assertEqual(balance.recommended_volume_l, 1250.0)
+
+    def test_signature_one_mm_rain_defers_recommendation(self):
+        blocks = [BlockWaterConfig("BLK-01", "WEATHER-01", 100, 0.8, 10)]
+        previous_day = DailyWaterObservation(
+            "BLK-01", "2026-12-01", 20, 35, 27, 0, 0
+        )
+        rainy_day = DailyWaterObservation(
+            "BLK-01", "2026-12-02", 20, 35, 27, 1, 0
+        )
+
+        with patch(
+            "streaming.water_balance.hargreaves_samani_et0_mm",
+            side_effect=(15.0, 5.0),
+        ):
+            _, balance = calculate_daily_water_balances(
+                [previous_day, rainy_day],
+                blocks,
+            )
+
+        self.assertAlmostEqual(balance.deficit_mm, 19.05)
+        self.assertEqual(balance.recommendation_status, "deferred_rain")
+        self.assertIsNone(balance.recommended_volume_l)
 
     def test_duplicate_block_day_is_rejected(self):
         row = DailyWaterObservation("BLK-01", "2026-12-01", 20, 35, 27, 0, 0)

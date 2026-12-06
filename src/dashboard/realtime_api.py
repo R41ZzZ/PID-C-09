@@ -32,6 +32,13 @@ class AlertReadCollection(Protocol):
     ) -> Iterable[Mapping[str, object]]: ...
 
 
+class WaterBalanceReadCollection(Protocol):
+    def find(
+        self,
+        filter_query: dict[str, object] | None = None,
+    ) -> Iterable[Mapping[str, object]]: ...
+
+
 def _format_utc_timestamp(value: object) -> str:
     if isinstance(value, datetime):
         utc_dt = (
@@ -134,12 +141,50 @@ def serialize_soil_alerts(
     return records
 
 
+def serialize_irrigation_recommendations(
+    balances_collection: WaterBalanceReadCollection,
+    recommendations_collection: WaterBalanceReadCollection,
+    block_id: str | None = None,
+) -> list[dict[str, object]]:
+    filter_query: dict[str, object] = {}
+    if block_id:
+        filter_query["block_id"] = block_id
+
+    recommendations = {
+        (str(document["block_id"]), str(document["day"])): document.get(
+            "recommended_volume_l"
+        )
+        for document in recommendations_collection.find(filter_query)
+    }
+    records: list[dict[str, object]] = []
+    for document in balances_collection.find(filter_query):
+        record_block_id = str(document["block_id"])
+        day = str(document["day"])
+        records.append(
+            {
+                "block_id": record_block_id,
+                "day": day,
+                "recommendation_status": document["recommendation_status"],
+                "deficit_mm": document.get("deficit_mm"),
+                "rainfall_mm": document.get("rainfall_mm"),
+                "et0_mm": document.get("et0_mm"),
+                "recommended_volume_l": recommendations.get(
+                    (record_block_id, day)
+                ),
+            }
+        )
+    records.sort(key=lambda item: (str(item["day"]), str(item["block_id"])))
+    return records
+
+
 def create_realtime_api_server(
     collection: SummaryReadCollection,
     host: str = "127.0.0.1",
     port: int = 8000,
     summary_30m_collection: SummaryReadCollection | None = None,
     alerts_collection: AlertReadCollection | None = None,
+    water_balances_collection: WaterBalanceReadCollection | None = None,
+    recommendations_collection: WaterBalanceReadCollection | None = None,
 ) -> ThreadingHTTPServer:
     class RealtimeRequestHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
@@ -151,6 +196,7 @@ def create_realtime_api_server(
             if parsed.path not in {
                 "/api/soil-summaries",
                 "/api/soil-alerts",
+                "/api/irrigation-recommendations",
             }:
                 self._write_json(
                     HTTPStatus.NOT_FOUND,
@@ -183,6 +229,24 @@ def create_realtime_api_server(
                     alerts_collection,
                     zone_id=zone_id,
                     depth_cm=depth_cm,
+                )
+                self._write_json(HTTPStatus.OK, payload)
+                return
+
+            if parsed.path == "/api/irrigation-recommendations":
+                if (
+                    water_balances_collection is None
+                    or recommendations_collection is None
+                ):
+                    self._write_json(
+                        HTTPStatus.SERVICE_UNAVAILABLE,
+                        {"error": "Irrigation recommendations are not configured"},
+                    )
+                    return
+                payload = serialize_irrigation_recommendations(
+                    water_balances_collection,
+                    recommendations_collection,
+                    block_id=params.get("block_id", [None])[0],
                 )
                 self._write_json(HTTPStatus.OK, payload)
                 return
@@ -247,6 +311,14 @@ def main() -> int:
         "--mongo-alerts-collection",
         default=DEFAULT_ALERTS_COLLECTION,
     )
+    parser.add_argument(
+        "--mongo-water-balances-collection",
+        default="water_balances_daily",
+    )
+    parser.add_argument(
+        "--mongo-recommendations-collection",
+        default="irrigation_recommendations",
+    )
     arguments = parser.parse_args()
 
     if not 1 <= arguments.port <= 65535:
@@ -267,12 +339,20 @@ def main() -> int:
         alerts_collection = mongo_client[arguments.mongo_database][
             arguments.mongo_alerts_collection
         ]
+        water_balances_collection = mongo_client[arguments.mongo_database][
+            arguments.mongo_water_balances_collection
+        ]
+        recommendations_collection = mongo_client[arguments.mongo_database][
+            arguments.mongo_recommendations_collection
+        ]
         server = create_realtime_api_server(
             collection,
             host=arguments.host,
             port=arguments.port,
             summary_30m_collection=summary_30m_collection,
             alerts_collection=alerts_collection,
+            water_balances_collection=water_balances_collection,
+            recommendations_collection=recommendations_collection,
         )
         try:
             server.serve_forever()

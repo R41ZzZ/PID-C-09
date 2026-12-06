@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PID-C-3B | Irigasi Lahan Terbuka</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #071521;
+      color: #eef5f2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 85% 12%, #174c49 0, transparent 30rem),
+        #071521;
+    }
+
+    .deck {
+      width: min(100vw, 160vh);
+      aspect-ratio: 16 / 9;
+      position: relative;
+      overflow: hidden;
+      background: #0c202a;
+      box-shadow: 0 2rem 6rem #0008;
+    }
+
+    .slide {
+      display: none;
+      position: absolute;
+      inset: 0;
+      padding: 6.5% 7%;
+      background:
+        linear-gradient(135deg, #0c202a 0%, #0c202a 58%, #102e35 100%);
+    }
+
+    .slide.active { display: flex; flex-direction: column; }
+    .slide.cover { justify-content: center; }
+    .eyebrow { color: #66d3a6; font-size: 1.15rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { font-size: clamp(2.6rem, 5.3vw, 5.4rem); line-height: 1.02; margin: 1rem 0; max-width: 13ch; }
+    h2 { font-size: clamp(2rem, 3.2vw, 3.4rem); margin: 0 0 1.6rem; }
+    h3 { margin: 0 0 .7rem; color: #a4e7c8; font-size: 1.2rem; }
+    p, li { color: #c8d7d4; font-size: clamp(.9rem, 1.35vw, 1.35rem); line-height: 1.45; }
+    p { margin: .4rem 0; }
+    ul { margin: .2rem 0 0; padding-left: 1.3rem; }
+    li { margin: .45rem 0; }
+    .subtitle { max-width: 48rem; font-size: clamp(1.2rem, 2vw, 2rem); }
+    .meta { margin-top: 2rem; color: #8ea9a6; font-size: 1rem; }
+    .grid { display: grid; gap: 1rem; }
+    .grid.two { grid-template-columns: repeat(2, 1fr); }
+    .grid.three { grid-template-columns: repeat(3, 1fr); }
+    .grid.four { grid-template-columns: repeat(4, 1fr); }
+    .card {
+      border: 1px solid #28504f;
+      border-radius: .8rem;
+      background: #102a33;
+      padding: 1.15rem 1.3rem;
+    }
+    .card p { font-size: clamp(.8rem, 1.1vw, 1.1rem); }
+    .metric { color: #66d3a6; font-size: clamp(1.8rem, 3vw, 3rem); font-weight: 700; }
+    .label { color: #aabebb; font-size: 1rem; margin-top: .2rem; }
+    .flow { display: flex; align-items: stretch; gap: .55rem; margin: 1rem 0; }
+    .flow .card { flex: 1; display: grid; align-content: center; min-width: 0; }
+    .arrow { align-self: center; color: #66d3a6; font-size: 1.7rem; }
+    .callout {
+      margin-top: auto;
+      padding: .8rem 1rem;
+      border-left: 4px solid #f1bd61;
+      background: #2a2a27;
+      color: #f1dfbd;
+      font-size: 1rem;
+    }
+    table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
+    th, td { padding: .75rem .8rem; border-bottom: 1px solid #28504f; text-align: left; }
+    th { color: #a4e7c8; font-size: 1rem; }
+    td { color: #d7e3df; font-size: clamp(.85rem, 1.2vw, 1.2rem); }
+    .good { color: #66d3a6; font-weight: 700; }
+    .pending { color: #f1bd61; font-weight: 700; }
+    .foot {
+      position: absolute;
+      bottom: 1.2rem;
+      left: 7%;
+      right: 7%;
+      display: flex;
+      justify-content: space-between;
+      color: #76908e;
+      font-size: .78rem;
+    }
+    .controls {
+      position: fixed;
+      bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: .8rem;
+      color: #c8d7d4;
+    }
+    button {
+      color: #eef5f2;
+      background: #174c49;
+      border: 1px solid #66d3a6;
+      border-radius: .5rem;
+      padding: .55rem .9rem;
+      cursor: pointer;
+    }
+    @media (max-width: 700px) {
+      .slide { padding: 5%; }
+      .grid.four { grid-template-columns: repeat(2, 1fr); }
+      .flow { flex-wrap: wrap; }
+      .flow .card { flex-basis: 40%; }
+      .arrow { display: none; }
+      th, td { padding: .35rem; }
+      .foot { left: 5%; right: 5%; bottom: .45rem; }
+    }
+    @media print {
+      @page { size: 13.333in 7.5in; margin: 0; }
+      :root, body { background: #0c202a; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      body { display: block; }
+      .deck { width: 13.333in; height: 7.5in; overflow: visible; box-shadow: none; }
+      .slide, .slide.active {
+        display: flex !important;
+        position: relative;
+        width: 13.333in;
+        height: 7.5in;
+        break-after: page;
+        page-break-after: always;
+      }
+      .controls { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-label="Slide PID-C-3B">
+    <section class="slide cover active">
+      <div class="eyebrow">Proyek Akhir PID | Topik 3B</div>
+      <h1>Irigasi Lahan Terbuka</h1>
+      <p class="subtitle">Pipeline data sensor untuk memantau kelembapan, menjaga mutu data, dan mendukung rekomendasi irigasi.</p>
+      <p class="meta">PID-C-3B | Integrasi dan demonstrasi akhir | 6 Desember 2026</p>
+      <div class="foot"><span>Simulasi lokal, bukan pengukuran lahan nyata</span><span>01 / 08</span></div>
+    </section>
+
+    <section class="slide">
+      <div class="eyebrow">Arsitektur</div>
+      <h2>Dari sensor sampai keputusan</h2>
+      <div class="flow">
+        <div class="card"><h3>Perangkat</h3><p>20 simulator: sensor tanah, stasiun cuaca, katup</p></div>
+        <div class="arrow">-&gt;</div>
+        <div class="card"><h3>Ingest</h3><p>MQTT -&gt; bridge -&gt; Kafka</p></div>
+        <div class="arrow">-&gt;</div>
+        <div class="card"><h3>Streaming</h3><p>Spark: window 5/30 menit, alert, neraca air harian</p></div>
+        <div class="arrow">-&gt;</div>
+        <div class="card"><h3>Sajian</h3><p>MongoDB raw/hasil, Grafana real-time</p></div>
+      </div>
+      <div class="grid two">
+        <div class="card"><h3>Jalur histori</h3><p>Airflow menghasilkan backfill 7 hari + manifest, Pandas memeriksa kualitas, lalu fakta dimuat ke PostgreSQL.</p></div>
+        <div class="card"><h3>Data induk</h3><p>MySQL menyimpan farm, blok, perangkat, luas, efisiensi, ambang, dan pemetaan stasiun cuaca.</p></div>
+      </div>
+      <div class="foot"><span>Compose menyediakan layanan lokal tanpa cloud berbayar</span><span>02 / 08</span></div>
+    </section>
+
+    <section class="slide">
+      <div class="eyebrow">Cakupan</div>
+      <h2>20 perangkat | 6 blok</h2>
+      <div class="grid four">
+        <div class="card"><div class="metric">12</div><div class="label">sensor tanah</div><p>2 per blok; kedalaman 10, 30, 60 cm</p></div>
+        <div class="card"><div class="metric">2</div><div class="label">stasiun cuaca</div><p>Dipetakan ke tiga blok per stasiun</p></div>
+        <div class="card"><div class="metric">6</div><div class="label">katup irigasi</div><p>1 katup per blok</p></div>
+        <div class="card"><div class="metric">20/s</div><div class="label">laju live target</div><p>Sekitar 1 pesan per detik per perangkat</p></div>
+      </div>
+      <div class="grid two" style="margin-top:1rem">
+        <div class="card"><h3>Ringkasan live</h3><p>Kafka -&gt; Spark -&gt; MongoDB; ringkasan 5 dan 30 menit, alert kelembapan, dan hasil neraca air harian.</p></div>
+        <div class="card"><h3>Raw tetap utuh</h3><p>Bridge menyimpan payload mentah di MongoDB dan meneruskan event ke Kafka; validasi tidak mengganti dokumen raw.</p></div>
+      </div>
+      <div class="foot"><span>Seed MySQL mendefinisikan 6 blok dan 20 perangkat</span><span>03 / 08</span></div>
+    </section>
+
+    <section class="slide">
+      <div class="eyebrow">Data quality | Backfill 7 hari</div>
+      <h2>Semua 3 jenis gangguan terdeteksi</h2>
+      <div class="grid three">
+        <div class="card"><div class="metric">201.600</div><div class="label">event diproses</div><p>7 hari x 1.440 menit x 20 perangkat</p></div>
+        <div class="card"><div class="metric">0</div><div class="label">terlewat</div><p>Untuk ketiga kategori anomali</p></div>
+        <div class="card"><div class="metric">0</div><div class="label">terdeteksi berlebih</div><p>Deteksi cocok dengan manifest</p></div>
+      </div>
+      <table>
+        <thead><tr><th>Gangguan</th><th>Manifest</th><th>Terdeteksi</th><th>Penanganan</th></tr></thead>
+        <tbody>
+          <tr><td>Nilai null</td><td>2.016</td><td class="good">2.016</td><td>Keluarkan field invalid; pertahankan field valid lain</td></tr>
+          <tr><td>Nilai mustahil</td><td>2.042</td><td class="good">2.042</td><td>Keluarkan nilai dari agregat</td></tr>
+          <tr><td>Timestamp tidak konsisten</td><td>2.029</td><td class="good">2.029</td><td>Normalisasi UTC; format rusak dikarantina</td></tr>
+        </tbody>
+      </table>
+      <div class="foot"><span>Manifest dan laporan quality tersimpan per run</span><span>04 / 08</span></div>
+    </section>
+
+    <section class="slide">
+      <div class="eyebrow">Warehouse | Run backfill-7d-20261206T024731Z</div>
+      <h2>Histori memberi konteks keputusan</h2>
+      <div class="grid three">
+        <div class="card"><div class="metric">3.024</div><div class="label">fakta kelembapan</div></div>
+        <div class="card"><div class="metric">1.008</div><div class="label">fakta irigasi aktual</div></div>
+        <div class="card"><div class="metric">42</div><div class="label">fakta rekomendasi</div></div>
+      </div>
+      <div class="card" style="margin-top:1rem">
+        <h3>Temuan dari simulasi seed 42</h3>
+        <ul>
+          <li>BLK-03 mencatat 1.763 menit-kedalaman di luar rentang pada 29 Nov 2026, tertinggi per blok/hari pada run.</li>
+          <li>Semua 42 rekomendasi berstatus <b>not_needed</b>; katup tetap mencatat aliran aktual.</li>
+          <li>Volume aktual harian tertinggi adalah 675,6 L di BLK-03 pada 26 Nov 2026.</li>
+        </ul>
+      </div>
+      <div class="callout">Data bersifat sintetis; temuan ini bukan pengukuran lahan nyata.</div>
+      <div class="foot"><span>Star schema PostgreSQL | dimensi waktu, blok, perangkat, kedalaman</span><span>05 / 08</span></div>
+    </section>
+
+    <section class="slide">
+      <div class="eyebrow">Signature rekomendasi | Uji unit terarah</div>
+      <h2>Tiga skenario, hasil dapat ditelusuri</h2>
+      <table>
+        <thead><tr><th>Input</th><th>Hasil aturan</th><th>Status uji</th></tr></thead>
+        <tbody>
+          <tr><td>Defisit 5 mm; tanpa hujan</td><td>not_needed; tanpa volume</td><td class="good">Lulus unit</td></tr>
+          <tr><td>Defisit 20 mm; luas 100 m2; efisiensi 0,80</td><td>recommended; 1.250 L</td><td class="good">Lulus unit</td></tr>
+          <tr><td>Defisit awal 15 mm; ET0 5 mm; hujan 1 mm</td><td>deferred_rain; tanpa volume</td><td class="good">Lulus unit</td></tr>
+        </tbody>
+      </table>
+      <div class="grid two" style="margin-top:1rem">
+        <div class="card"><h3>Perhitungan hujan</h3><p>Model memakai hujan efektif 95%; hujan 1 mm memberi defisit 19,05 mm, bukan tepat 19 mm.</p></div>
+        <div class="card"><h3>Visibilitas</h3><p>API dan panel Grafana menampilkan status harian, defisit, hujan, ET0, serta volume yang direkomendasikan.</p></div>
+      </div>
+      <div class="callout">Tes ini memverifikasi aturan dan kontrak tampilan; bukan bukti bahwa skenario tersebut telah berjalan melalui Kafka/Spark live.</div>
+      <div class="foot"><span>Uji deterministik; run histori sebelumnya hanya menghasilkan not_needed</span><span>06 / 08</span></div>
+    </section>
+
+    <section class="slide">
+      <div class="eyebrow">Bukti integrasi dan validasi</div>
+      <h2>Yang sudah dibuktikan</h2>
+      <div class="grid two">
+        <div class="card">
+          <h3>Run integrasi sebelumnya</h3>
+          <ul>
+            <li>11 layanan Compose berjalan.</li>
+            <li>MongoDB: 13.940 event raw, 20 device ID.</li>
+            <li>Spark/API: 54 ringkasan 5 menit; 18 ringkasan 30 menit.</li>
+            <li>Airflow menyelesaikan backfill tujuh hari dan memuat PostgreSQL.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Validasi perubahan terbaru</h3>
+          <ul>
+            <li>65 tes: 59 lulus; 6 tes Spark dilewati.</li>
+            <li>Compose config, JSON dashboard, dan diff check lulus.</li>
+            <li>11 layanan memiliki healthcheck dalam konfigurasi.</li>
+            <li>Volume dan container aktif tidak dihapus atau dihentikan.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout">Rebuild dan render dashboard setelah perubahan terbaru belum dijalankan karena layanan lain aktif dan memakai port yang sama.</div>
+      <div class="foot"><span>PySpark dan Java tidak tersedia di interpreter lokal saat unit test</span><span>07 / 08</span></div>
+    </section>
+
+    <section class="slide">
+      <div class="eyebrow">Penutup</div>
+      <h2>Siap dipresentasikan dengan batas bukti yang jelas</h2>
+      <div class="grid two">
+        <div class="card">
+          <h3>Peran tim</h3>
+          <p><b>A</b> - simulator, ingest, MongoDB, MySQL.</p>
+          <p><b>B</b> - Spark, alert, neraca air, rekomendasi.</p>
+          <p><b>C</b> - data quality, ETL, Airflow, warehouse, histori.</p>
+        </div>
+        <div class="card">
+          <h3>Penggunaan AI</h3>
+          <p>AI generatif membantu pengembangan kode dan dokumentasi. Hasil ditinjau melalui tes otomatis dan pemeriksaan runtime yang tersedia.</p>
+        </div>
+      </div>
+      <div class="card" style="margin-top:1rem">
+        <h3>Masih perlu untuk pengumpulan akhir</h3>
+        <p>Jalankan rebuild dan pemeriksaan visual; rekam video demo maksimum 5 menit; kumpulkan refleksi anggota yang belum tersedia.</p>
+      </div>
+      <p class="meta">Terima kasih | PID-C-3B | Irigasi Lahan Terbuka</p>
+      <div class="foot"><span>Sumber hasil: laporan/laporan.md dan tes pada repositori</span><span>08 / 08</span></div>
+    </section>
+  </main>
+  <nav class="controls" aria-label="Navigasi slide">
+    <button id="previous" type="button" aria-label="Slide sebelumnya">Sebelumnya</button>
+    <span id="counter" aria-live="polite">1 / 8</span>
+    <button id="next" type="button" aria-label="Slide berikutnya">Berikutnya</button>
+  </nav>
+  <script>
+    const slides = [...document.querySelectorAll(".slide")];
+    const counter = document.querySelector("#counter");
+    let active = 0;
+
+    function showSlide(index) {
+      active = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => slide.classList.toggle("active", i === active));
+      counter.textContent = `${active + 1} / ${slides.length}`;
+    }
+
+    document.querySelector("#previous").addEventListener("click", () => showSlide(active - 1));
+    document.querySelector("#next").addEventListener("click", () => showSlide(active + 1));
+    document.addEventListener("keydown", event => {
+      if (event.key === "ArrowRight" || event.key === " ") showSlide(active + 1);
+      if (event.key === "ArrowLeft") showSlide(active - 1);
+    });
+  </script>
+</body>
+</html>

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import argparse
+import os
 import posixpath
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from math import isfinite
 from pathlib import PurePosixPath
 from typing import Protocol
@@ -16,7 +17,11 @@ from streaming.mongo_summary import (
     SummaryBatch,
 )
 from streaming.spark_summary import read_soil_summary_stream
-from streaming.water_balance import MongoWaterBalanceStore, read_water_balance_stream
+from streaming.water_balance import (
+    BlockWaterConfig,
+    MongoWaterBalanceStore,
+    read_water_balance_stream,
+)
 
 
 DEFAULT_SUMMARY_COLLECTION = "soil_summaries_5m"
@@ -50,6 +55,56 @@ class StreamWriter(Protocol):
 class WritableStream(Protocol):
     @property
     def writeStream(self) -> StreamWriter: ...
+
+
+class MySQLCursor(Protocol):
+    def execute(self, query: str) -> object: ...
+
+    def fetchone(self) -> Mapping[str, object] | None: ...
+
+    def fetchall(self) -> list[Mapping[str, object]]: ...
+
+    def close(self) -> object: ...
+
+
+class MySQLConnection(Protocol):
+    def cursor(self) -> MySQLCursor: ...
+
+
+def load_water_balance_config(
+    connection: MySQLConnection,
+) -> tuple[float, tuple[BlockWaterConfig, ...]]:
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            "SELECT latitude_deg FROM farm_config ORDER BY farm_id LIMIT 1"
+        )
+        farm = cursor.fetchone()
+        if farm is None:
+            raise ValueError("MySQL farm_config contains no farm")
+
+        cursor.execute(
+            "SELECT block_id, weather_station_id, area_m2, "
+            "irrigation_efficiency, deficit_threshold_mm "
+            "FROM blocks ORDER BY block_id"
+        )
+        rows = cursor.fetchall()
+        if not rows:
+            raise ValueError("MySQL blocks contains no irrigation blocks")
+
+        blocks = tuple(
+            BlockWaterConfig(
+                block_id=str(row["block_id"]),
+                weather_station_id=str(row["weather_station_id"]),
+                area_m2=float(row["area_m2"]),
+                irrigation_efficiency=float(row["irrigation_efficiency"]),
+                deficit_threshold_mm=float(row["deficit_threshold_mm"]),
+            )
+            for row in rows
+        )
+        return float(farm["latitude_deg"]), blocks
+    finally:
+        cursor.close()
 
 
 def resolve_checkpoint_dirs(
@@ -179,11 +234,23 @@ def main() -> int:
         parser.error("Daily water balance requires a separate checkpoint path")
 
     from pyspark.sql import SparkSession
+    import pymysql
 
-    mongo_client = MongoClient(
-        arguments.mongo_uri,
-        serverSelectionTimeoutMS=5000,
+    mysql_connection = pymysql.connect(
+        host=os.environ.get("MYSQL_HOST", "127.0.0.1"),
+        port=int(os.environ.get("MYSQL_PORT", "3306")),
+        database=os.environ.get("MYSQL_DATABASE", "pid_c_3b"),
+        user=os.environ.get("MYSQL_USER", "pid_user"),
+        password=os.environ.get("MYSQL_PASSWORD", "replace-with-local-password"),
+        connect_timeout=5,
+        cursorclass=pymysql.cursors.DictCursor,
     )
+    try:
+        farm_latitude_deg, blocks = load_water_balance_config(mysql_connection)
+    finally:
+        mysql_connection.close()
+
+    mongo_client = MongoClient(arguments.mongo_uri, serverSelectionTimeoutMS=5000)
     try:
         mongo_client.admin.command("ping")
         database = mongo_client[arguments.mongo_database]
@@ -204,6 +271,8 @@ def main() -> int:
         water_store = MongoWaterBalanceStore(
             database["water_balances_daily"],
             database["irrigation_recommendations"],
+            blocks=blocks,
+            latitude_deg=farm_latitude_deg,
         )
         spark = (
             SparkSession.builder.appName("pidc3b-soil-summaries")
@@ -240,6 +309,7 @@ def main() -> int:
                         arguments.kafka_bootstrap_servers,
                         arguments.kafka_topic,
                         arguments.irrigation_sample_seconds,
+                        blocks=blocks,
                     ),
                     water_store.store_batch,
                     water_checkpoint,
