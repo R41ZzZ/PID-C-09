@@ -89,7 +89,7 @@ Folder komponen berisi implementasi anggota A, B, dan C. Jangan masukkan kata sa
 
 - `docker-compose.yml` dan README dengan langkah menjalankan dari awal.
 - [Laporan](laporan/laporan.md) berisi arsitektur, hasil run yang diverifikasi, dan batasan verifikasi yang masih tersisa.
-- `slides.pdf` (sumber yang dapat diedit: `slides.html`), video demonstrasi maksimal 5 menit atau tautannya, serta refleksi tiap anggota.
+- `slides.pdf` (sumber yang dapat diedit: `slides.html`), tautan video demonstrasi maksimal 5 menit di [`video-demo.link`](video-demo.link), serta refleksi tiap anggota.
 - Gunakan [template refleksi](refleksi/TEMPLATE.md). Salin menjadi satu berkas per anggota setelah nama/NIM ditetapkan.
 
 Laporan akhir wajib memuat arsitektur, format pesan, skema bintang, jumlah data bermasalah yang disisipkan dan terdeteksi, hasil tantangan khas, sedikitnya tiga temuan berbasis data, serta bagian penggunaan AI.

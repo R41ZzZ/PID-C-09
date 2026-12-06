@@ -1,6 +1,6 @@
 # Laporan Proyek Akhir PID — Topik 3B (Irigasi Lahan Terbuka)
 
-> **Status dokumen:** Integrasi T7 telah diverifikasi penuh pada Docker Compose lokal — meliputi 11 layanan `healthy`, run Airflow/PostgreSQL (`backfill-7d-20261206T100823Z` & `backfill-7d-20261205T000000Z` pada jadwal `@daily`), uji live `--mode demo-signature` (alert `low_moisture` + `high_moisture` dan ketiga status rekomendasi), serta **pemeriksaan visual di browser pada kedua dashboard Grafana** (Real-Time dan Historis). Sisa berkas pengumpulan tinggal refleksi Anggota B dan video demo maksimal 5 menit.
+> **Status dokumen:** Integrasi T7 telah diverifikasi penuh pada Docker Compose lokal — meliputi 11 layanan `healthy`, run Airflow/PostgreSQL (`backfill-7d-20261206T100823Z` & `backfill-7d-20261205T000000Z` pada jadwal `@daily`), uji live `--mode demo-signature` (alert `low_moisture` + `high_moisture` dan ketiga status rekomendasi), serta **pemeriksaan visual di browser pada kedua dashboard Grafana** (Real-Time dan Historis). Seluruh berkas pengumpulan akhir lengkap: `slides.pdf`/`slides.html`, `video-demo.link`, dan refleksi individu Anggota A, B, serta C.
 
 ## Identitas Kelompok
 
@@ -290,7 +290,7 @@ Saat uji beban awal, Airflow dengan batas 1 GiB mengalami dua penghentian proses
 
 Validasi akhir menjalankan **68 tes pada 21 modul (`tests.test_demo_signature` termasuk): 62 lulus dan 6 tes PySpark dilewati lokal** karena PySpark/Java dijalankan di dalam kontainer `spark-summary`. Kedua konfigurasi Docker Compose (`docker compose config -q`, termasuk overlay validasi) berhasil divalidasi, dan seluruh jalur live (MQTT → Kafka → Spark 4.3.0 → MongoDB → API → Grafana Real-Time) maupun historis (Airflow `@daily` → PostgreSQL → Grafana Historis) telah diperiksa secara visual langsung di browser.
 
-**Berkas pengumpulan:** slide deck tersedia di `slides.pdf` dengan sumber yang dapat diedit di `slides.html`. Kedua dashboard Grafana (Real-Time dan Historis) telah diverifikasi secara visual di browser. Branch GitHub memuat refleksi Anggota A dan C; sisa berkas pengumpulan yang perlu dilengkapi kelompok adalah refleksi Anggota B dan video demo maksimal 5 menit.
+**Berkas pengumpulan:** slide deck tersedia di `slides.pdf` dengan sumber yang dapat diedit di `slides.html`, tautan video demo maksimal 5 menit tersedia di `video-demo.link`, dan refleksi individu lengkap tersedia di `refleksi/` untuk Anggota A, B, dan C. Kedua dashboard Grafana (Real-Time dan Historis) telah diverifikasi secara visual di browser.
 
 ---
 
