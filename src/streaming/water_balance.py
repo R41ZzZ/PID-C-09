@@ -312,6 +312,8 @@ def read_water_balance_stream(
     bootstrap_servers: str,
     topic: str,
     irrigation_sample_seconds: float = 1.0,
+    *,
+    blocks: Iterable[BlockWaterConfig] = DEFAULT_BLOCKS,
 ) -> DataFrame:
     from pyspark.sql import functions
     from pyspark.sql.types import (
@@ -365,8 +367,12 @@ def read_water_balance_stream(
         .withWatermark("event_timestamp", WATER_BALANCE_WATERMARK)
     )
 
+    configured_blocks = tuple(blocks)
+    if not configured_blocks:
+        raise ValueError("At least one block is required for water-balance streaming")
+
     blocks_by_station: dict[str, list[str]] = {}
-    for block in DEFAULT_BLOCKS:
+    for block in configured_blocks:
         blocks_by_station.setdefault(block.weather_station_id, []).append(block.block_id)
     station_map = functions.create_map(*[
         column
@@ -402,7 +408,11 @@ def read_water_balance_stream(
         )
         .otherwise(functions.lit(0.0))
         .alias("irrigation_volume_l"),
-    ).filter(functions.col("block_id").isin([block.block_id for block in DEFAULT_BLOCKS]))
+    ).filter(
+        functions.col("block_id").isin(
+            [block.block_id for block in configured_blocks]
+        )
+    )
 
     daily = weather_rows.unionByName(valve_rows).groupBy(
         # Midnight in Jakarta is 17:00 UTC on the preceding day.
