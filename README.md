@@ -129,7 +129,8 @@ PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_compose_t1 \
   tests.test_compose_t2 \
   tests.test_historical_etl \
-  tests.test_compose_t6 -v
+  tests.test_compose_t6 \
+  tests.test_demo_signature -v
 ```
 
 Di Windows PowerShell:
@@ -164,7 +165,8 @@ $env:PYTHONPATH = "src"
   tests.test_compose_t1 `
   tests.test_compose_t2 `
   tests.test_historical_etl `
-  tests.test_compose_t6 -v
+  tests.test_compose_t6 `
+  tests.test_demo_signature -v
 ```
 
 ### 2. Membuat histori backfill 7 hari & manifest data kotor (lokal)
@@ -203,6 +205,16 @@ Checkpoint lama sebelumnya berada di `/tmp` dalam container dan tidak memiliki v
 - **Menghentikan seluruh layanan (pertahankan checkpoint):** `docker compose down`
 - **Menghapus seluruh layanan dan volume (checkpoint, warehouse, dan histori Airflow):** `docker compose down -v`
 
+Untuk memicu demonstrasi cepat **Alert Kelembapan Aktif** (`low_moisture` pada `BLK-03` 10 cm dan `high_moisture` pada `BLK-04` 60 cm) sekaligus **ketiga status rekomendasi neraca air harian** (`not_needed`, `recommended` beserta liter air, dan `deferred_rain`) langsung ke alur MQTT → Kafka → Spark → Grafana tanpa menunggu pergantian hari penuh:
+
+```sh
+docker compose exec simulator python -m simulator \
+  --mode demo-signature \
+  --mqtt-host mosquitto \
+  --mqtt-port 1883 \
+  --quiet
+```
+
 ### 4. Menjalankan T6: backfill tujuh hari dan warehouse
 
 1. Pastikan `.env` berasal dari `.env.example` dan hanya berisi kredensial lokal.
@@ -214,7 +226,7 @@ Checkpoint lama sebelumnya berada di `/tmp` dalam container dan tidak memiliki v
 
 3. Buka UI Airflow, masuk menggunakan kredensial lokal yang ditampilkan saat service pertama kali berjalan, lalu unpause DAG `t6_historical_warehouse` dan pilih **Trigger DAG**. DAG membuat 201.600 event pada satu sampel/menit/perangkat, menulis manifest, memeriksa kualitas per run, membaca seed MySQL, dan memuat fact/dimensi PostgreSQL.
 4. Tunggu task `load_warehouse` berstatus **success**. Dashboard Grafana historis menyediakan pemilih run untuk melihat tren kelembapan, menit di luar rentang per hari lokal, volume rekomendasi dibanding aktual, serta ringkasan mutu data.
-5. Untuk kueri SQL langsung, ganti nilai `run_id` pada berkas di `sql/postgres/queries/` dengan run yang ditampilkan Airflow. Output dan metadata database berada pada named volume Docker, bukan di Git.
+5. Untuk kueri SQL langsung, ganti nilai `run_id` pada berkas di `sql/postgres/queries/` dengan run yang ditampilkan Airflow (`01_blocks_out_of_range.sql` merinci menit di luar rentang per kedalaman, sedangkan `04_blocks_out_of_range_daily_summary.sql` menyajikan batas *block-minute* harian ≤ 1.440 menit/hari berdampingan dengan total *menit-kedalaman*). Output dan metadata database berada pada named volume Docker, bukan di Git.
 
 ### 5. Memeriksa kesiapan layanan
 

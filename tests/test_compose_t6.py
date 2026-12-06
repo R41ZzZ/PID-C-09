@@ -5,6 +5,14 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_FILE = REPOSITORY_ROOT / "docker-compose.yml"
 AIRFLOW_DOCKERFILE = REPOSITORY_ROOT / "Dockerfile.airflow"
+HISTORICAL_DAG_FILE = REPOSITORY_ROOT / "dags" / "historical_warehouse.py"
+BLOCK_MINUTE_SUMMARY_SQL = (
+    REPOSITORY_ROOT
+    / "sql"
+    / "postgres"
+    / "queries"
+    / "04_blocks_out_of_range_daily_summary.sql"
+)
 
 
 class ComposeAndPipelineT6Tests(unittest.TestCase):
@@ -33,6 +41,18 @@ class ComposeAndPipelineT6Tests(unittest.TestCase):
         self.assertIn("AIRFLOW__CORE__EXECUTOR: LocalExecutor", compose_text)
         self.assertIn("SIMULATOR_MODE:-live", compose_text)
         self.assertIn("  simulator:", compose_text)
+
+    def test_historical_dag_is_scheduled_daily_without_catchup_and_exposes_bounded_block_minutes_query(
+        self,
+    ) -> None:
+        dag_text = HISTORICAL_DAG_FILE.read_text(encoding="utf-8")
+        summary_sql = BLOCK_MINUTE_SUMMARY_SQL.read_text(encoding="utf-8")
+
+        self.assertIn('schedule="@daily"', dag_text)
+        self.assertIn("catchup=False", dag_text)
+        self.assertIn("LEAST(60", summary_sql)
+        self.assertIn("block_minutes_lower_bound", summary_sql)
+        self.assertIn("depth_minutes_total", summary_sql)
 
 
 if __name__ == "__main__":
