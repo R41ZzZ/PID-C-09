@@ -189,7 +189,7 @@ Salin `.env.example` menjadi `.env` (opsional; nilai bawaan lokal dipakai bila `
 docker compose up --build -d
 ```
 
-Layanan yang berjalan meliputi `mysql` (otomatis terisi skema & seed 6 blok + 20 perangkat dari `sql/mysql/`), `mosquitto`, `kafka`, `mongodb`, `bridge`, `simulator` (`--mode live`, 20 perangkat @ ~1 pesan/detik/perangkat + manifest di `data/generated/live_manifest.json`), `spark-summary`, `realtime-api`, `postgres`, `airflow`, dan `grafana`. Spark menjalankan query window 5 dan 30 menit secara independen, menggunakan watermark 10 menit, dan menyimpan summary per durasi. Named volume Docker `pidc3b-spark-checkpoints` dipasang di `/var/lib/pidc3b/checkpoints`; checkpoint query baru berada di `soil-summaries-5m-v2` dan `soil-summaries-30m-v1` agar state lama tidak digunakan ulang. Warehouse PostgreSQL memakai named volume `pidc3b-postgres-data`; metadata Airflow dan berkas hasil backfill disimpan pada volume terpisah.
+Layanan yang berjalan meliputi `mysql` (otomatis terisi skema & seed 6 blok + 20 perangkat dari `sql/mysql/`), `mosquitto`, `kafka`, `mongodb`, `bridge`, `simulator` (`--mode live`, 20 perangkat @ ~1 pesan/detik/perangkat + manifest di `data/generated/live_manifest.json`), `spark-summary`, `realtime-api`, `postgres`, `airflow`, dan `grafana`. Spark menjalankan query window 5 dan 30 menit secara independen, menggunakan watermark 10 menit, dan menyimpan summary per durasi. Named volume Docker `pidc3b-spark-checkpoints` dipasang di `/var/lib/pidc3b/checkpoints`; checkpoint query baru berada di `soil-summaries-5m-v2` dan `soil-summaries-30m-v1` agar state lama tidak digunakan ulang. Warehouse PostgreSQL memakai named volume `pidc3b-postgres-data`; metadata Airflow dan berkas hasil backfill disimpan pada volume terpisah. Airflow memakai `LocalExecutor` dengan paralelisme maksimum 2 task, satu proses parsing DAG, satu worker webserver, dan batas memori 2 GiB untuk menekan penggunaan sumber daya lokal.
 
 Checkpoint lama sebelumnya berada di `/tmp` dalam container dan tidak memiliki volume persisten. Query baru tidak membaca atau menyalinnya. Karena itu, pembuatan ulang container lama juga membuang filesystem layer yang memuat checkpoint tersebut. Jika checkpoint lama perlu disimpan untuk rollback/arsip, salin secara manual dari container lama **sebelum** Compose membuat ulang container.
 
@@ -200,8 +200,8 @@ Checkpoint lama sebelumnya berada di `/tmp` dalam container dan tidak memiliki v
 - **Dashboard Grafana real-time:** `http://127.0.0.1:3000`
 - **UI Airflow:** `http://127.0.0.1:8080`
 - **Dashboard historis Grafana:** pilih **PID-C-3B - Histori dan Mutu Data** di folder PID-C-3B
-- **Menghentikan seluruh layanan (pertahankan checkpoint):** `docker compose down`
-- **Menghapus seluruh layanan dan volume (checkpoint, warehouse, dan histori Airflow):** `docker compose down -v`
+- **Menghentikan seluruh layanan tanpa menghapus container, database, atau volume:** `docker compose stop`
+- Jangan gunakan `docker compose down` jika ingin mempertahankan data MongoDB: MongoDB tidak memakai named volume pada Compose utama, sehingga penghapusan container juga menghapus data lokalnya.
 
 ### 4. Menjalankan T6: backfill tujuh hari dan warehouse
 
@@ -232,6 +232,36 @@ Perintah alternatif untuk membuka DAG secara manual:
 docker compose exec airflow airflow dags unpause t6_historical_warehouse
 docker compose exec airflow airflow dags trigger t6_historical_warehouse
 docker compose logs -f airflow
+```
+
+### 6. Verifikasi T7 terisolasi (opsional)
+
+Jika port atau layanan standar sudah digunakan aplikasi lain, jalankan salinan stack dengan port dan named volume terpisah. Ini tidak menyentuh database/volume standar. MongoDB validasi tetap berada di container, jadi gunakan `stop` (bukan `down`) jika datanya perlu dipertahankan. Overlay menggunakan fitur Compose `!override` (Docker Compose 2.24.4 atau lebih baru). Dari root repository:
+
+```sh
+docker compose -p pidc3b-t7-validation \
+  -f docker-compose.yml -f docker-compose.validation.yml \
+  up --build -d
+docker compose -p pidc3b-t7-validation \
+  -f docker-compose.yml -f docker-compose.validation.yml ps
+```
+
+UI tersedia di `http://127.0.0.1:8180` (Airflow), `http://127.0.0.1:3100` (Grafana), dan API di `http://127.0.0.1:8100`. Untuk menjalankan backfill tujuh hari di warehouse:
+
+```sh
+docker compose -p pidc3b-t7-validation \
+  -f docker-compose.yml -f docker-compose.validation.yml \
+  exec airflow airflow dags unpause t6_historical_warehouse
+docker compose -p pidc3b-t7-validation \
+  -f docker-compose.yml -f docker-compose.validation.yml \
+  exec airflow airflow dags trigger t6_historical_warehouse
+```
+
+Setelah pemeriksaan, gunakan `stop` agar container, data MongoDB, dan volume validasi tetap ada:
+
+```sh
+docker compose -p pidc3b-t7-validation \
+  -f docker-compose.yml -f docker-compose.validation.yml stop
 ```
 
 ## Pengaturan lokal
